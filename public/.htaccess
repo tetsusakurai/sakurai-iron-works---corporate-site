@@ -1,0 +1,35 @@
+# PHPの実行を有効化（Xserver対応）
+# Xserverでは x-httpd-php[バージョン] 形式を使用
+# サーバーパネルで設定したPHPバージョンに合わせて変更してください
+# PHP 8.0の場合: AddHandler x-httpd-php80 .php
+# PHP 8.1の場合: AddHandler x-httpd-php81 .php
+# PHP 8.2の場合: AddHandler x-httpd-php82 .php
+# PHP 8.3の場合: AddHandler x-httpd-php83 .php
+
+# デフォルト（サーバーパネルで設定したバージョンを使用）
+# もし動作しない場合は、上記のコメントを外してバージョンを明示的に指定してください
+AddHandler x-httpd-php .php
+
+# SPAのルーティング設定
+RewriteEngine On
+RewriteBase /
+
+# APIエンドポイントと既存ファイルはそのまま通す
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d [OR]
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^ - [L]
+
+# その他のリクエストはindex.htmlにリダイレクト（SPA用）
+RewriteRule ^ index.html [L]
+
+# セキュリティ設定
+<FilesMatch "\.(htaccess|htpasswd|ini|log|sh|sql)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+
+
+
+

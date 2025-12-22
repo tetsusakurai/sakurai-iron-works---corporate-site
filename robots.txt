@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+# サイトマップの場所（実際のURLに置き換えてください）
+Sitemap: https://your-domain.com/sitemap.xml
+

@@ -1,0 +1,50 @@
+# Apache設定ファイル
+# 本番環境のルートディレクトリに配置してください
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  
+  # 既存のファイルやディレクトリへのアクセスはそのまま
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  
+  # APIエンドポイントは除外（PHPファイルを実行）
+  RewriteCond %{REQUEST_URI} !^/api/
+  
+  # その他はすべてindex.htmlにリダイレクト（SPAルーティング）
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# PHPファイルの実行を許可
+<FilesMatch "\.php$">
+  SetHandler application/x-httpd-php
+</FilesMatch>
+
+# セキュリティヘッダー（オプション）
+<IfModule mod_headers.c>
+  # XSS保護
+  Header set X-XSS-Protection "1; mode=block"
+  # クリックジャッキング対策
+  Header set X-Frame-Options "SAMEORIGIN"
+  # MIMEタイプスニッフィング対策
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# キャッシュ設定（オプション）
+<IfModule mod_expires.c>
+  ExpiresActive On
+  # 画像ファイルは1年間キャッシュ
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/gif "access plus 1 year"
+  # CSS/JSファイルは1週間キャッシュ
+  ExpiresByType text/css "access plus 1 week"
+  ExpiresByType application/javascript "access plus 1 week"
+</IfModule>
+
+
+
+
+
+

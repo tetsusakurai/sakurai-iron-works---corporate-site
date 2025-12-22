@@ -36,3 +36,4 @@ export const ScrollBinaryText: React.FC<ScrollBinaryTextProps> = ({ text, classN
 
 
 
+

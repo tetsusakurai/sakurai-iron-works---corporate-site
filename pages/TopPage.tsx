@@ -273,6 +273,17 @@ export const TopPage: React.FC<TopPageProps> = ({ onNavigate }) => {
               <div className="absolute bottom-0 left-0 w-0 h-[1px] bg-white group-hover:w-full transition-all duration-700" />
             </div>
           </div>
+
+          {/* Link to Business Page */}
+          <div className="mt-12 sm:mt-16 md:mt-20 flex justify-center">
+            <button
+              onClick={() => onNavigate(Page.SERVICES)}
+              className="group flex items-center gap-3 sm:gap-4 border border-black/80 px-6 sm:px-8 py-3 sm:py-4 hover:bg-black hover:text-white active:bg-black active:text-white transition-all duration-500 backdrop-blur-sm bg-white/50 text-sm sm:text-base min-h-[48px] touch-manipulation"
+            >
+              <span className="tracking-widest font-oswald">VIEW OUR TECHNOLOGIES</span>
+              <ArrowRight className="w-4 h-4 sm:w-4 sm:h-4 group-hover:translate-x-2 transition-transform" />
+            </button>
+          </div>
         </div>
       </section>
 

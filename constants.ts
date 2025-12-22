@@ -1,9 +1,10 @@
-import { NavItem, Page, EquipmentItem } from './types';
+import { NavItem, Page, EquipmentItem, BusinessItem } from './types';
 
 export const NAV_ITEMS: NavItem[] = [
   { id: Page.TOP, label: 'トップ', enLabel: 'TOP' },
   { id: Page.COMPANY, label: '会社案内', enLabel: 'COMPANY' },
   { id: Page.EQUIPMENT, label: '設備一覧', enLabel: 'EQUIPMENT' },
+  { id: Page.SERVICES, label: '専門技術', enLabel: 'TECHNOLOGIES' },
   { id: Page.CONTACT, label: 'お問い合わせ', enLabel: 'CONTACT' },
 ];
 
@@ -87,3 +88,24 @@ export const COMPANY_INFO = {
 // 例: "/logo.png" または "/images/logo.png"
 // ロゴがない場合は null または undefined に設定
 export const LOGO_PATH: string | null = "/logo.png";
+
+// 事業実績データ
+export const BUSINESS_ITEMS: BusinessItem[] = [
+  {
+    id: 1,
+    title: "パイプの曲げ加工",
+    enTitle: "PIPE BENDING",
+    description: "様々な材質・サイズのパイプを、お客様の仕様に合わせて精密に曲げ加工いたします。熟練の技術により、高精度な曲げ角度と曲げ半径を実現します。",
+    details: "ステンレス、アルミ、鉄など多様な材質に対応。手動ベンダーから油圧ベンダーまで、用途に応じた最適な加工方法を選択いたします。",
+    video: "/IMG_2690 - Trim.mp4"
+  },
+  {
+    id: 2,
+    title: "パイプの検査治具",
+    enTitle: "PIPE INSPECTION JIGS",
+    description: "パイプ製品の品質を正確に検査するための専用治具を設計・製作いたします。X軸、Y軸、Z軸それぞれを±0.3mm以内の精度ですべて検査される高精度な治具を提供いたします。",
+    details: "実際の検査治具製作現場での作業により、複雑な形状のパイプ製品も正確に検査可能。寸法検査、形状検査、位置決め検査など、様々な検査工程に対応した治具を製作。高精度な測定を可能にする設計を行います。",
+    image: "/IMG_0001.JPG",
+    images: ["/IMG_0009.JPG", "/IMG_0035.JPG"]
+  }
+];

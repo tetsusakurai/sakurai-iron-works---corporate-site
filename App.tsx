@@ -6,6 +6,7 @@ import { TransitionOverlay } from './components/TransitionOverlay';
 import { TopPage } from './pages/TopPage';
 import { CompanyPage } from './pages/CompanyPage';
 import { EquipmentPage } from './pages/EquipmentPage';
+import { BusinessPage } from './pages/BusinessPage';
 import { ContactPage } from './pages/ContactPage';
 import { Page } from './types';
 import { NAV_ITEMS } from './constants';
@@ -41,6 +42,8 @@ export default function App() {
         return <CompanyPage />;
       case Page.EQUIPMENT:
         return <EquipmentPage onNavigate={handleNavigate} />;
+      case Page.SERVICES:
+        return <BusinessPage />;
       case Page.CONTACT:
         return <ContactPage />;
       default:

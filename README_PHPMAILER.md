@@ -87,3 +87,4 @@ $smtp_password = 'YOUR_MAIL_PASSWORD';  // ← メールアカウントのパス
 
 
 
+

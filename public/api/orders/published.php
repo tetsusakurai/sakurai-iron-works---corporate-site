@@ -14,7 +14,8 @@ try {
         return [
             'slug' => $row['slug'],
             'name' => $row['name'],
-            'navEnLabel' => $row['nav_en_label'] ?: strtoupper(str_replace('-', ' ', $row['slug'])),
+            'navLabel' => $row['nav_label'] ?: 'オンライン受注',
+            'navEnLabel' => $row['nav_en_label'] ?: 'ONLINE ORDER',
         ];
     }, $rows);
     orders_json_ok(['services' => $published]);

@@ -82,7 +82,7 @@ php private/scripts/gen_password_hash.php 'ここに強力なパスワード'
 
 1. **DB に行を追加**（phpMyAdmin または SQL）。例は `private/sql/seed_test_service.sql`
 2. 必須列: `code`（受付番号用・一意）、`slug`（URL）、`name`、`is_published=1`、寸法・料金・納期・上限
-3. 任意: `nav_en_label`（ヘッダー英表記）、`intro_html`（紹介本文・HTML可）
+3. 任意: `nav_label`（ヘッダー日本語・例: オンライン受注）、`nav_en_label`（ヘッダー英表記）、`intro_html`（紹介本文・HTML可）
 4. フロントのナビは **`GET /api/orders/published.php`** から自動反映（`constants.ts` の `PUBLIC_SERVICE_LINKS` は API 失敗時のフォールバックのみ）
 5. ブラウザで `https://ドメイン/{slug}` と `/{slug}/order` を開く
 6. 管理画面の一覧・絞り込み・CSV にサービス名が出ることを確認

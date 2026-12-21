@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PUBLIC_SERVICE_LINKS } from '../constants';
+import { ONLINE_ORDER_NAV, PUBLIC_SERVICE_LINKS } from '../constants';
 
 export interface PublishedServiceNav {
   slug: string;
@@ -9,22 +9,30 @@ export interface PublishedServiceNav {
 
 /** 公開サービス一覧（API失敗時は constants のフォールバック） */
 export function usePublishedServices(): PublishedServiceNav[] {
-  const [items, setItems] = useState<PublishedServiceNav[]>(
-    PUBLIC_SERVICE_LINKS.map((s) => ({ slug: s.slug, label: s.label, enLabel: s.enLabel }))
-  );
+  const fallbackNav = (): PublishedServiceNav[] => {
+    const slug = PUBLIC_SERVICE_LINKS[0]?.slug ?? 'kurozome';
+    return [{ slug, ...ONLINE_ORDER_NAV }];
+  };
+
+  const [items, setItems] = useState<PublishedServiceNav[]>(fallbackNav);
 
   useEffect(() => {
     fetch('/api/orders/published.php')
       .then((r) => r.json())
       .then((data) => {
         if (data.ok && Array.isArray(data.services) && data.services.length > 0) {
-          setItems(
-            data.services.map((s: { slug: string; name: string; navEnLabel: string }) => ({
-              slug: s.slug,
-              label: s.name,
-              enLabel: s.navEnLabel,
-            }))
-          );
+          const first = data.services[0] as {
+            slug: string;
+            navLabel?: string;
+            navEnLabel?: string;
+          };
+          setItems([
+            {
+              slug: first.slug,
+              label: first.navLabel?.trim() || ONLINE_ORDER_NAV.label,
+              enLabel: first.navEnLabel?.trim() || ONLINE_ORDER_NAV.enLabel,
+            },
+          ]);
         }
       })
       .catch(() => undefined);

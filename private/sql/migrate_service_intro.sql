@@ -9,6 +9,7 @@ ON DUPLICATE KEY UPDATE setting_key = setting_key;
 
 -- 黒染めの紹介文（数値はページ側でサービス設定から表示）
 UPDATE services SET
-  nav_en_label = 'BLACK OXIDE',
+  nav_label = 'オンライン受注',
+  nav_en_label = 'ONLINE ORDER',
   intro_html = '<h2>黒染めとは</h2><p>鉄鋼部品の表面に四三酸化鉄の被膜を形成する処理です。耐食性の向上と黒色の仕上がりが得られます。</p><h2>申込から納品まで</h2><ol><li>Webでお申し込み</li><li>確認・お見積り</li><li>部品送付または持込</li><li>加工</li><li>納品・お支払い</li></ol>'
 WHERE slug = 'kurozome';

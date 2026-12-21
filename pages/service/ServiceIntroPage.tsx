@@ -31,9 +31,6 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
   return (
     <div className="pt-24 pb-16">
       <section className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-        {service.navEnLabel && (
-          <p className="text-sm tracking-widest text-gray-500 font-oswald">{service.navEnLabel}</p>
-        )}
         <h1 className="text-3xl sm:text-4xl font-mincho font-semibold">{service.name}</h1>
         {service.tagline && <p className="text-gray-700 leading-relaxed">{service.tagline}</p>}
 

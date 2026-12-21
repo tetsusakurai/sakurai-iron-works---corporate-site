@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS services (
   slug VARCHAR(64) NOT NULL,
   name VARCHAR(128) NOT NULL,
   tagline VARCHAR(255) DEFAULT NULL,
+  nav_label VARCHAR(64) DEFAULT NULL COMMENT 'サイトナビ用の短い名称',
   nav_en_label VARCHAR(64) DEFAULT NULL,
   intro_html MEDIUMTEXT DEFAULT NULL,
   materials_note TEXT,
@@ -96,14 +97,15 @@ CREATE TABLE IF NOT EXISTS app_settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO services (
-  code, slug, name, tagline, nav_en_label, intro_html, materials_note,
+  code, slug, name, tagline, nav_label, nav_en_label, intro_html, materials_note,
   max_length_mm, max_width_mm, max_height_mm, max_weight_kg,
   min_price_yen, standard_lead_business_days, daily_order_limit,
   is_published, sort_order
 ) VALUES (
   'KZ', 'kurozome', '黒染め（四三酸化鉄被膜処理）',
   '鉄鋼部品の黒染め加工をWebからお申し込みいただけます。',
-  'BLACK OXIDE',
+  'オンライン受注',
+  'ONLINE ORDER',
   '<h2>黒染めとは</h2><p>鉄鋼部品の表面に四三酸化鉄の被膜を形成する処理です。耐食性の向上と黒色の仕上がりが得られます。機械部品・治具・金具など、量産部品から単品までご相談ください。</p><h2>向いている部品・向いていない部品</h2><p>対応材質・サイズ・重量の上限は、このページ上部の「対応条件」（サービス設定）に表示のとおりです。組立品・ねじ止め部品は事前にご相談ください。</p><h2>申込から納品まで</h2><ol><li>Webでお申し込み（希望納品日をご指定）</li><li>当社より確認・お見積りのご連絡</li><li>部品の送付または持込</li><li>黒染め加工</li><li>納品（返送または引取）・お支払い</li></ol><h2>注意事項</h2><ul><li>脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金・要相談です。</li><li>油分や塗装が厚い部品は事前相談が必要な場合があります。</li><li>色ムラが生じる場合があります。寸法はわずかに変化することがあります。</li></ul><h2>よくある質問</h2><dl><dt>希望納品日は確定しますか？</dt><dd>確定ではありません。確認・見積のご連絡時に調整いたします。部品到着が遅れた場合は納品日もずれます。</dd><dt>寸法が少し大きいのですが？</dt><dd>上限を超える場合はWeb申込をお断りし、お電話でのご相談をお願いしています。</dd></dl>',
   '鉄鋼のみ対応。ステンレス・アルミ・銅・亜鉛ダイカスト等はお受けできません。',
   1000, 500, 500, 20.00,

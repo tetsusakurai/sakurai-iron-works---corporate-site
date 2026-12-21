@@ -16,8 +16,7 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const publishedServices = usePublishedServices();
 
-  const serviceActive = (slug: string) =>
-    location.type === 'service' && location.slug === slug;
+  const onlineOrderNavActive = location.type === 'service';
 
   return (
     <header className="fixed top-0 left-0 w-full z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-sm">
@@ -57,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
               key={svc.slug}
               onClick={() => onNavigate({ type: 'service', slug: svc.slug, screen: 'intro' })}
               className={`group relative py-2 text-sm font-medium tracking-wider transition-colors duration-300 ${
-                serviceActive(svc.slug) ? 'text-black' : 'text-gray-500 hover:text-black'
+                onlineOrderNavActive ? 'text-black' : 'text-gray-500 hover:text-black'
               }`}
             >
               <span className="font-oswald">{svc.enLabel}</span>
@@ -66,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
               </span>
               <span
                 className={`absolute bottom-0 left-0 h-[2px] bg-black transition-all duration-300 ${
-                  serviceActive(svc.slug) ? 'w-full' : 'w-0 group-hover:w-full'
+                  onlineOrderNavActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
             </button>
@@ -108,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
                   setMobileMenuOpen(false);
                 }}
                 className={`text-left py-4 px-4 -mx-4 rounded-lg touch-manipulation ${
-                  serviceActive(svc.slug) ? 'bg-gray-50 text-black' : 'text-gray-700'
+                  onlineOrderNavActive ? 'bg-gray-50 text-black' : 'text-gray-700'
                 }`}
               >
                 <span className="block font-oswald text-base mb-1">{svc.enLabel}</span>

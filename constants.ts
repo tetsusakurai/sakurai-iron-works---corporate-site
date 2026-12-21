@@ -8,9 +8,10 @@ export const NAV_ITEMS: NavItem[] = [
   { id: Page.CONTACT, label: 'お問い合わせ', enLabel: 'CONTACT' },
 ];
 
-export const PUBLIC_SERVICE_LINKS: { slug: string; label: string; enLabel: string }[] = [
-  { slug: 'kurozome', label: '黒染め', enLabel: 'BLACK OXIDE' },
-];
+/** サイトナビに表示するオンライン受注（API 失敗時のフォールバック） */
+export const ONLINE_ORDER_NAV = { label: 'オンライン受注', enLabel: 'ONLINE ORDER' };
+
+export const PUBLIC_SERVICE_LINKS: { slug: string }[] = [{ slug: 'kurozome' }];
 
 export const STRENGTHS = [
   {

@@ -24,4 +24,25 @@ return [
     ],
     /** ログ・回数制限用 HMAC（32文字以上のランダム文字列に変更） */
     'hmac_secret' => 'CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_STRING',
+
+  /** MySQL（エックスサーバー） */
+    'db' => [
+        'host' => 'mysqlXXXX.xserver.jp',
+        'database' => 'your_db_name',
+        'username' => 'your_db_user',
+        'password' => 'YOUR_DB_PASSWORD',
+        'charset' => 'utf8mb4',
+    ],
+
+    /** 管理画面（password_hash で生成した値を設定。平文は保存しない） */
+    'admin' => [
+        'session_name' => 'sakurai_admin_session',
+        'password_hash' => '$2y$10$REPLACE_WITH_password_hash_OUTPUT',
+    ],
+
+    /** 受注フォームの添付ファイル */
+    'orders_upload' => [
+        'max_files' => 5,
+        'max_file_bytes' => 5 * 1024 * 1024,
+    ],
 ];

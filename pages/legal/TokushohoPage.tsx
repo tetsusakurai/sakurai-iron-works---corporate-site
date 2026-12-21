@@ -1,0 +1,21 @@
+import React from 'react';
+import { COMPANY_INFO } from '../../constants';
+
+export const TokushohoPage: React.FC = () => (
+  <div className="pt-24 pb-16 max-w-3xl mx-auto px-4 sm:px-6 text-sm leading-relaxed text-gray-700">
+    <h1 className="text-2xl font-mincho text-black mb-6">特定商取引法に基づく表記</h1>
+    <table className="w-full border-collapse">
+      <tbody>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top w-36">販売業者</th><td className="py-3">{COMPANY_INFO.name}</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">代表者</th><td className="py-3">{COMPANY_INFO.ceo}</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">所在地</th><td className="py-3">{COMPANY_INFO.address}</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">電話</th><td className="py-3">0289-62-0511（平日8:00〜17:00）</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">販売価格</th><td className="py-3">お見積りによる（最低料金3,000円税別/1ロット・送料別）</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">代金の支払方法・時期</th><td className="py-3">法人は請求書払い。個人・初回は銀行振込前払い。持込時現金可。時期は見積時にご案内します。</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">商品代金以外の必要料金</th><td className="py-3">送料（宅配利用時は往復ともお客様負担）</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">引渡時期</th><td className="py-3">部品到着後、標準3営業日（案件により変動）</td></tr>
+        <tr className="border-b"><th className="text-left py-3 pr-4 align-top">返品・キャンセル</th><td className="py-3">加工着手前はご相談ください。着手後のキャンセルは原則お受けできません。</td></tr>
+      </tbody>
+    </table>
+  </div>
+);

@@ -27,4 +27,8 @@ dist-ssr
 private/config.php
 private/data/*
 !private/data/.gitkeep
+!private/data/.htaccess
 public/api/contact.php.backup
+server/.env
+private/data/uploads/*
+!private/data/uploads/.gitkeep

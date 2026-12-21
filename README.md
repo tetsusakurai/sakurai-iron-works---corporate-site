@@ -18,3 +18,9 @@ View your app in AI Studio: https://ai.studio/apps/temp/1
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## 黒染め受注・管理画面
+
+加工受注（黒染め）の申込フォーム・管理画面のセットアップは [ORDERS_README.md](ORDERS_README.md) を参照してください。
+
+`server/.env` を過去にコミットしていた場合は、**履歴の削除だけでなく秘密値のローテーション**が必要です（詳細は ORDERS_README.md）。

@@ -1,13 +1,17 @@
 import React from 'react';
 import { NavItem, Page } from '../types';
 import { COMPANY_INFO } from '../constants';
+import { usePublishedServices } from '../hooks/usePublishedServices';
+import { SiteLocation } from '../lib/routing';
 
 interface FooterProps {
     navItems: NavItem[];
     onNavigate: (page: Page) => void;
+    onNavigateSite: (loc: SiteLocation) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ navItems, onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({ navItems, onNavigate, onNavigateSite }) => {
+  const publishedServices = usePublishedServices();
   return (
     <footer className="bg-black text-white py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between gap-8 sm:gap-12">
@@ -23,7 +27,7 @@ export const Footer: React.FC<FooterProps> = ({ navItems, onNavigate }) => {
           </address>
         </div>
 
-        <div className="flex gap-8 sm:gap-12">
+        <div className="flex flex-wrap gap-8 sm:gap-12">
            <ul className="space-y-3 sm:space-y-4">
              {navItems.map((item) => (
                 <li key={item.id}>
@@ -35,6 +39,25 @@ export const Footer: React.FC<FooterProps> = ({ navItems, onNavigate }) => {
                   </button>
                 </li>
              ))}
+             {publishedServices.map((svc) => (
+               <li key={svc.slug}>
+                 <button
+                   type="button"
+                   onClick={() => onNavigateSite({ type: 'service', slug: svc.slug, screen: 'intro' })}
+                   className="text-gray-400 hover:text-white text-xs sm:text-sm font-oswald tracking-wide uppercase touch-manipulation py-1"
+                 >
+                   {svc.enLabel}
+                 </button>
+               </li>
+             ))}
+           </ul>
+           <ul className="space-y-3 text-xs text-gray-500">
+             <li>
+               <button type="button" className="hover:text-white" onClick={() => onNavigateSite({ type: 'legal', doc: 'privacy' })}>個人情報の取扱い</button>
+             </li>
+             <li>
+               <button type="button" className="hover:text-white" onClick={() => onNavigateSite({ type: 'legal', doc: 'tokushoho' })}>特定商取引法に基づく表記</button>
+             </li>
            </ul>
         </div>
       </div>

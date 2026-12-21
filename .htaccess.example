@@ -12,6 +12,9 @@
   # APIエンドポイントは除外（PHPファイルを実行）
   RewriteCond %{REQUEST_URI} !^/api/
   
+  # 管理画面（別SPA）
+  RewriteRule ^admin(/.*)?$ admin.html [L]
+
   # その他はすべてindex.htmlにリダイレクト（SPAルーティング）
   RewriteRule ^ index.html [L]
 </IfModule>

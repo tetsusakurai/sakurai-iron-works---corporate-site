@@ -20,6 +20,9 @@ RewriteCond %{REQUEST_FILENAME} -d [OR]
 RewriteCond %{REQUEST_URI} ^/api/
 RewriteRule ^ - [L]
 
+# 管理画面
+RewriteRule ^admin(/.*)?$ admin.html [L]
+
 # その他のリクエストはindex.htmlにリダイレクト（SPA用）
 RewriteRule ^ index.html [L]
 

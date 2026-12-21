@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
         // ビルド出力の最適化
         outDir: 'dist',
         assetsDir: 'assets',
+        rollupOptions: {
+          input: {
+            main: path.resolve(__dirname, 'index.html'),
+            admin: path.resolve(__dirname, 'admin.html'),
+          },
+        },
         // ソースマップは本番環境では無効化（セキュリティとパフォーマンスのため）
         sourcemap: false,
         // チャンクサイズの警告を無効化

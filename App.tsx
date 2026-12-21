@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -8,66 +8,98 @@ import { CompanyPage } from './pages/CompanyPage';
 import { EquipmentPage } from './pages/EquipmentPage';
 import { BusinessPage } from './pages/BusinessPage';
 import { ContactPage } from './pages/ContactPage';
+import { ServiceIntroPage } from './pages/service/ServiceIntroPage';
+import { ServiceOrderPage } from './pages/service/ServiceOrderPage';
+import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
+import { TokushohoPage } from './pages/legal/TokushohoPage';
 import { Page } from './types';
 import { NAV_ITEMS } from './constants';
+import { SiteLocation, navigateTo, parsePathname } from './lib/routing';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState<Page>(Page.TOP);
+  const [location, setLocation] = useState<SiteLocation>(() =>
+    typeof window !== 'undefined' ? parsePathname(window.location.pathname) : { type: 'page', page: Page.TOP }
+  );
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  // Handle navigation with transition effect
-  const handleNavigate = (page: Page) => {
-    if (page === currentPage || isTransitioning) return;
+  useEffect(() => {
+    const onPop = () => setLocation(parsePathname(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
-    setIsTransitioning(true);
-    
-    // Halfway through the animation (which takes 1000ms total), swap the page
-    setTimeout(() => {
-      setCurrentPage(page);
-      window.scrollTo(0, 0);
-    }, 500);
-
-    // End transition
-    setTimeout(() => {
-      setIsTransitioning(false);
-    }, 1000);
+  const locationKey = (loc: SiteLocation) => {
+    if (loc.type === 'page') return `p:${loc.page}`;
+    if (loc.type === 'legal') return `l:${loc.doc}`;
+    return `s:${loc.slug}:${loc.screen}`;
   };
 
-  const renderPage = () => {
-    switch (currentPage) {
+  const handleNavigate = useCallback(
+    (next: SiteLocation) => {
+      if (isTransitioning || locationKey(location) === locationKey(next)) return;
+      setIsTransitioning(true);
+      setTimeout(() => {
+        navigateTo(next);
+        setLocation(next);
+        window.scrollTo(0, 0);
+      }, 500);
+      setTimeout(() => setIsTransitioning(false), 1000);
+    },
+    [isTransitioning, location]
+  );
+
+  const handleNavigatePage = useCallback(
+    (page: Page) => handleNavigate({ type: 'page', page }),
+    [handleNavigate]
+  );
+
+  const renderContent = () => {
+    if (location.type === 'legal') {
+      return location.doc === 'privacy' ? <PrivacyPolicyPage /> : <TokushohoPage />;
+    }
+    if (location.type === 'service') {
+      return location.screen === 'order' ? (
+        <ServiceOrderPage slug={location.slug} onNavigate={handleNavigate} />
+      ) : (
+        <ServiceIntroPage slug={location.slug} onNavigate={handleNavigate} />
+      );
+    }
+    switch (location.page) {
       case Page.TOP:
-        return <TopPage onNavigate={handleNavigate} />;
+        return <TopPage onNavigate={handleNavigatePage} />;
       case Page.COMPANY:
         return <CompanyPage />;
       case Page.EQUIPMENT:
-        return <EquipmentPage onNavigate={handleNavigate} />;
+        return <EquipmentPage onNavigate={handleNavigatePage} />;
       case Page.SERVICES:
         return <BusinessPage />;
       case Page.CONTACT:
         return <ContactPage />;
       default:
-        return <TopPage onNavigate={handleNavigate} />;
+        return <TopPage onNavigate={handleNavigatePage} />;
     }
   };
 
+  const headerActivePage = location.type === 'page' ? location.page : Page.TOP;
+
   return (
     <div className="min-h-screen flex flex-col font-sans text-gray-900 bg-white">
-      {/* Initial Loading Screen */}
       {loading && <LoadingScreen onComplete={() => setLoading(false)} />}
 
-      {/* Page Content (hidden during load) */}
       {!loading && (
         <>
-          <Header activePage={currentPage} onNavigate={handleNavigate} />
-          
-          <main className="flex-grow w-full relative">
-             {renderPage()}
-          </main>
+          <Header
+            activePage={headerActivePage}
+            location={location}
+            onNavigate={handleNavigate}
+            onNavigatePage={handleNavigatePage}
+          />
 
-          <Footer navItems={NAV_ITEMS} onNavigate={handleNavigate} />
-          
-          {/* Global Transition Overlay */}
+          <main className="flex-grow w-full relative">{renderContent()}</main>
+
+          <Footer navItems={NAV_ITEMS} onNavigate={handleNavigatePage} onNavigateSite={handleNavigate} />
+
           <TransitionOverlay isActive={isTransitioning} />
         </>
       )}

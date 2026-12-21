@@ -8,6 +8,10 @@ export const NAV_ITEMS: NavItem[] = [
   { id: Page.CONTACT, label: 'お問い合わせ', enLabel: 'CONTACT' },
 ];
 
+export const PUBLIC_SERVICE_LINKS: { slug: string; label: string; enLabel: string }[] = [
+  { slug: 'kurozome', label: '黒染め', enLabel: 'BLACK OXIDE' },
+];
+
 export const STRENGTHS = [
   {
     id: 1,

@@ -12,7 +12,7 @@ if (($_GET['token'] ?? '') !== $EXPECTED) {
     exit('Not found');
 }
 
-$lib = dirname(__DIR__, 3) . '/private/lib';
+$lib = dirname(__DIR__, 2) . '/private/lib';
 require_once $lib . '/bootstrap.php';
 require_once $lib . '/db.php';
 

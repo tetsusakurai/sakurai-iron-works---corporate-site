@@ -23,6 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# 設定ファイル（パスワードを含む可能性があるため）
-public/api/contact.php
+# お問い合わせ（秘密情報・ログ）
+private/config.php
+private/data/*
+!private/data/.gitkeep
 public/api/contact.php.backup

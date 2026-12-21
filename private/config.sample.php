@@ -40,6 +40,24 @@ return [
         'password_hash' => '$2y$10$REPLACE_WITH_password_hash_OUTPUT',
     ],
 
+    /** 会員（マイページ）セッション */
+    'member' => [
+        'session_name' => 'sakurai_member_session',
+    ],
+
+    /**
+     * Stripe（クレジットカード決済）。未設定（空）の間はクレカ選択肢が「準備中」になり、
+     * サイト・申込・管理画面はそのまま動きます。キーを入れると有効化されます。
+     * Webhook URL: https://sakurai-tekko.jp/api/orders/stripe_webhook.php
+     * イベント: checkout.session.completed
+     */
+    'stripe' => [
+        'secret_key' => '',
+        'webhook_secret' => '',
+        // 'success_url' => 'https://sakurai-tekko.jp/kurozome?payment=success',
+        // 'cancel_url' => 'https://sakurai-tekko.jp/kurozome?payment=cancel',
+    ],
+
     /** 受注フォームの添付ファイル */
     'orders_upload' => [
         'max_files' => 5,

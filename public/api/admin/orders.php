@@ -10,6 +10,7 @@ require_once dirname(__DIR__, 3) . '/private/lib/services_repo.php';
 require_once dirname(__DIR__, 3) . '/private/lib/business_calendar.php';
 require_once dirname(__DIR__, 3) . '/private/lib/order_mailer.php';
 require_once dirname(__DIR__, 3) . '/private/lib/logger.php';
+require_once dirname(__DIR__, 3) . '/private/lib/payments.php';
 
 orders_admin_require_login();
 
@@ -41,6 +42,7 @@ if ($method === 'GET') {
 
     $sql = 'SELECT o.id, o.order_number, o.created_at, o.company_name, o.contact_name, o.part_name,
             o.quantity, o.desired_delivery_date, o.confirmed_delivery_date, o.status, o.mail_failed,
+            o.member_id, o.payment_method, o.payment_status, o.confirmed_amount_yen,
             s.name AS service_name, s.slug AS service_slug
             FROM orders o INNER JOIN services s ON s.id = o.service_id WHERE 1=1';
     $params = [];
@@ -106,13 +108,30 @@ if ($method === 'PATCH' || $method === 'POST') {
             $params[] = $v;
         }
     }
-    if (isset($body['quoted_amount_yen'])) {
+    if (array_key_exists('quoted_amount_yen', $body)) {
         $fields[] = 'quoted_amount_yen = ?';
-        $params[] = $body['quoted_amount_yen'] !== null ? (int) $body['quoted_amount_yen'] : null;
+        $params[] = $body['quoted_amount_yen'] !== null && $body['quoted_amount_yen'] !== '' ? (int) $body['quoted_amount_yen'] : null;
     }
-    if (isset($body['confirmed_amount_yen'])) {
+    if (array_key_exists('confirmed_amount_yen', $body)) {
         $fields[] = 'confirmed_amount_yen = ?';
-        $params[] = $body['confirmed_amount_yen'] !== null ? (int) $body['confirmed_amount_yen'] : null;
+        $params[] = $body['confirmed_amount_yen'] !== null && $body['confirmed_amount_yen'] !== '' ? (int) $body['confirmed_amount_yen'] : null;
+    }
+    if (isset($body['payment_method']) && is_string($body['payment_method'])) {
+        if (!array_key_exists($body['payment_method'], orders_payment_method_labels())) {
+            orders_json_error(400, 'validation', '支払方法が不正です。');
+        }
+        $fields[] = 'payment_method = ?';
+        $params[] = $body['payment_method'];
+    }
+    if (isset($body['payment_status']) && is_string($body['payment_status'])) {
+        if (!array_key_exists($body['payment_status'], orders_payment_status_labels())) {
+            orders_json_error(400, 'validation', '支払状況が不正です。');
+        }
+        $fields[] = 'payment_status = ?';
+        $params[] = $body['payment_status'];
+        if ($body['payment_status'] === 'paid') {
+            $fields[] = 'paid_at = COALESCE(paid_at, NOW())';
+        }
     }
     if (isset($body['internal_memo']) && is_string($body['internal_memo'])) {
         $fields[] = 'internal_memo = ?';

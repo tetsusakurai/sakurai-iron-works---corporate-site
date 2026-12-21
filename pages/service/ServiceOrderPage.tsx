@@ -4,6 +4,7 @@ import { fitsInBox } from '../../lib/dimensions';
 import { PublicService, fetchCalendar, fetchService, fetchSubmitToken, submitOrder } from '../../lib/ordersApi';
 import { formatJpMonthDay } from '../../lib/formatJpDate';
 import { NavigateQuery, SiteLocation } from '../../lib/routing';
+import { Member, PAYMENT_METHOD_LABELS, PaymentMethod, fetchMemberSession } from '../../lib/memberApi';
 
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -34,6 +35,7 @@ const empty = {
   quantity: '1',
   desired_delivery_date: '',
   delivery_method: 'pickup' as 'pickup' | 'shipping',
+  payment_method: 'bank_transfer' as PaymentMethod,
   notes: '',
   privacy_agreed: false,
 };
@@ -50,12 +52,31 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
   const [submitToken, setSubmitToken] = useState('');
   const [inheritedDateInvalid, setInheritedDateInvalid] = useState(false);
   const [pendingQueryDate, setPendingQueryDate] = useState('');
+  const [member, setMember] = useState<Member | null>(null);
 
   useEffect(() => {
     fetchService(slug)
       .then(setMeta)
       .catch((e) => setError(e instanceof Error ? e.message : '読み込みに失敗しました'));
   }, [slug]);
+
+  useEffect(() => {
+    fetchMemberSession()
+      .then((session) => {
+        if (!session.member) return;
+        setMember(session.member);
+        const m = session.member;
+        setForm((prev) => ({
+          ...prev,
+          company_name: prev.company_name || m.companyName || '',
+          contact_name: prev.contact_name || m.contactPerson,
+          phone: prev.phone || m.phone,
+          email: prev.email || m.email,
+          shipping_address: prev.shipping_address || m.shippingAddress,
+        }));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -106,7 +127,8 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
       ...prev,
       delivery_method: method,
       desired_delivery_date: '',
-      shipping_address: method === 'pickup' ? '' : prev.shipping_address,
+      shipping_address: method === 'pickup' ? '' : prev.shipping_address || member?.shippingAddress || '',
+      payment_method: method === 'shipping' && prev.payment_method === 'cash' ? 'bank_transfer' : prev.payment_method,
     }));
   };
 
@@ -118,6 +140,15 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
     if (!form.part_name || !form.quantity) return '部品名と数量を入力してください。';
     if (!form.desired_delivery_date) return '希望納品日をカレンダーで選んでください。';
     if (!form.privacy_agreed) return '個人情報の取扱いに同意してください。';
+    if (form.payment_method === 'invoice' && !member?.invoicePaymentAllowed) {
+      return '請求書払いは、会員登録済みで当社が承認した会社のみご利用いただけます。';
+    }
+    if (form.payment_method === 'card' && !meta?.stripeConfigured) {
+      return 'クレジットカード払いは準備中です。別の支払方法をお選びください。';
+    }
+    if (form.payment_method === 'cash' && form.delivery_method !== 'pickup') {
+      return '現金払いは工場持込の場合のみご利用いただけます。';
+    }
     const qty = parseInt(form.quantity, 10);
     if (!qty || qty <= 0) return '数量は正の数で入力してください。';
 
@@ -194,6 +225,7 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
         quantity: form.quantity,
         desired_delivery_date: form.desired_delivery_date,
         delivery_method: form.delivery_method,
+        payment_method: form.payment_method,
         notes: form.notes,
         privacy_agreed: '1',
         fax_ext: faxExt,
@@ -215,12 +247,26 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
         <p>
           受付番号: <strong className="text-xl">{orderNumber}</strong>
         </p>
-        <p className="text-gray-700 text-sm leading-relaxed">
-          1〜2営業日以内に見積のご連絡をいたします。部品のお預かり後に納期・金額を確定します。
-        </p>
-        <p className="text-sm font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
-          見積のご連絡があるまで、部品の発送・持込はお控えください。
-        </p>
+        {form.payment_method === 'invoice' ? (
+          <p className="text-sm font-semibold text-green-900 bg-green-50 border border-green-200 rounded-lg p-3">
+            請求書払いのため見積連絡はありません。部品をお送り／お持ちください。作業後に請求書をお送りします。
+          </p>
+        ) : (
+          <>
+            <p className="text-gray-700 text-sm leading-relaxed">
+              見積を連絡します。金額確定後に
+              {form.payment_method === 'card'
+                ? 'クレジットカード決済のご案内'
+                : form.payment_method === 'cash'
+                  ? '持込・現金払いのご案内'
+                  : '銀行振込のご案内'}
+              を送ります。
+            </p>
+            <p className="text-sm font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
+              見積連絡の前に部品を送らないでください。
+            </p>
+          </>
+        )}
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm space-y-2">
           {form.delivery_method === 'pickup' ? (
             <>
@@ -272,12 +318,23 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
             </p>
             <p>
               <span className="text-gray-600 block text-sm">料金</span>
-              <strong className="text-lg">見積連絡後に確定</strong>
+              <strong className="text-lg">
+                {form.payment_method === 'invoice' ? '作業後に確定し請求書を発行' : '見積連絡後に確定'}
+              </strong>
               <span className="text-gray-600 text-sm block">最低 {minPrice.toLocaleString()} 円税別／送料別</span>
             </p>
             <p>
               <span className="text-gray-600 block text-sm">お支払い</span>
-              <strong className="text-lg">法人：請求書／個人・初回：振込前払い</strong>
+              <strong className="text-lg">{PAYMENT_METHOD_LABELS[form.payment_method]}</strong>
+              <span className="text-gray-600 text-sm block">
+                {form.payment_method === 'invoice'
+                  ? '見積なし。部品をお送り／お持ちください。'
+                  : form.payment_method === 'card'
+                    ? '金額確定後に決済リンクをメールします。'
+                    : form.payment_method === 'cash'
+                      ? '見積確定後、持込時に現金でお支払いください。'
+                      : '金額確定後に振込案内を送ります。'}
+              </span>
             </p>
           </div>
 
@@ -379,7 +436,69 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="font-bold text-lg">3. ご連絡先</legend>
+            <legend className="font-bold text-lg">3. 支払方法 *</legend>
+            {(
+              [
+                {
+                  value: 'invoice' as PaymentMethod,
+                  note: member?.invoicePaymentAllowed
+                    ? '見積なし。部品到着後そのまま加工し、作業後に請求書を出します。'
+                    : '登録＋当社の承認済み会員のみ選択できます。',
+                  disabled: !member?.invoicePaymentAllowed,
+                },
+                {
+                  value: 'card' as PaymentMethod,
+                  note: meta?.stripeConfigured
+                    ? '見積確定後に決済リンクをメールします。金額は見積連絡時にご案内します。'
+                    : '準備中です。',
+                  disabled: !meta?.stripeConfigured,
+                },
+                {
+                  value: 'bank_transfer' as PaymentMethod,
+                  note: '見積確定後、振込確認してから作業します。',
+                  disabled: false,
+                },
+                {
+                  value: 'cash' as PaymentMethod,
+                  note: form.delivery_method === 'pickup' ? '見積確定後、持込時に現金でお支払いください。' : '工場持込の場合のみ選択できます。',
+                  disabled: form.delivery_method !== 'pickup',
+                },
+              ]
+            ).map((opt) => (
+              <label
+                key={opt.value}
+                className={`flex items-start gap-2 border rounded-lg px-4 py-3 min-h-[48px] ${form.payment_method === opt.value ? 'border-black bg-gray-50' : ''} ${opt.disabled ? 'opacity-50' : ''}`}
+              >
+                <input
+                  type="radio"
+                  className="mt-1"
+                  disabled={opt.disabled}
+                  checked={form.payment_method === opt.value}
+                  onChange={() => setField('payment_method', opt.value)}
+                />
+                <span>
+                  <span className="font-medium">{PAYMENT_METHOD_LABELS[opt.value]}</span>
+                  <span className="block text-xs text-gray-600 mt-0.5">{opt.note}</span>
+                </span>
+              </label>
+            ))}
+            {!member && (
+              <p className="text-sm text-gray-600">
+                会員登録すると連絡先が自動入力されます（ゲスト申込も可）。{' '}
+                <a className="underline" href="/register" target="_blank" rel="noreferrer">会員登録</a>
+                {' / '}
+                <a className="underline" href="/login" target="_blank" rel="noreferrer">ログイン</a>
+              </p>
+            )}
+            {member && (
+              <p className="text-sm text-gray-600">
+                {member.companyName ? `${member.companyName} / ` : ''}{member.contactPerson} 様としてログイン中です。連絡先は自動入力済みです。
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset className="space-y-3">
+            <legend className="font-bold text-lg">4. ご連絡先</legend>
             <input required placeholder="お名前 *" className={inputClass} value={form.contact_name} onChange={(e) => setField('contact_name', e.target.value)} />
             <input placeholder="会社名（任意）" className={inputClass} value={form.company_name} onChange={(e) => setField('company_name', e.target.value)} />
             <input placeholder="担当者名（任意）" className={inputClass} value={form.contact_person} onChange={(e) => setField('contact_person', e.target.value)} />
@@ -398,7 +517,7 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="font-bold text-lg">4. 部品</legend>
+            <legend className="font-bold text-lg">5. 部品</legend>
             <input required placeholder="部品名 *" className={inputClass} value={form.part_name} onChange={(e) => setField('part_name', e.target.value)} />
             <input placeholder="材質（任意・鉄鋼）" className={inputClass} value={form.material} onChange={(e) => setField('material', e.target.value)} />
             <div className="grid grid-cols-3 gap-2">

@@ -34,6 +34,7 @@ export async function fetchService(slug: string) {
     shippingInboundBusinessDays: number;
     minDeliveryDateByMethod: { pickup: string; shipping: string };
     receptionDate: string;
+    stripeConfigured: boolean;
   };
 }
 
@@ -84,6 +85,7 @@ export interface OrderFormPayload {
   quantity: string;
   desired_delivery_date: string;
   delivery_method: 'pickup' | 'shipping';
+  payment_method: 'invoice' | 'card' | 'bank_transfer' | 'cash';
   notes: string;
   privacy_agreed: string;
   fax_ext?: string;

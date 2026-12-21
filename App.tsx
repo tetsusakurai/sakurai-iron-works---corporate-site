@@ -12,6 +12,7 @@ import { ServiceIntroPage } from './pages/service/ServiceIntroPage';
 import { ServiceOrderPage } from './pages/service/ServiceOrderPage';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { TokushohoPage } from './pages/legal/TokushohoPage';
+import { MemberPage } from './pages/member/MemberPage';
 import { Page } from './types';
 import { NAV_ITEMS } from './constants';
 import { applyPageMeta } from './lib/pageMeta';
@@ -37,6 +38,7 @@ export default function App() {
   const locationKey = (loc: SiteLocation) => {
     if (loc.type === 'page') return `p:${loc.page}`;
     if (loc.type === 'legal') return `l:${loc.doc}`;
+    if (loc.type === 'member') return `m:${loc.screen}`;
     return `s:${loc.slug}:${loc.screen}`;
   };
 
@@ -60,6 +62,9 @@ export default function App() {
   );
 
   const renderContent = () => {
+    if (location.type === 'member') {
+      return <MemberPage screen={location.screen} onNavigate={handleNavigate} />;
+    }
     if (location.type === 'legal') {
       return location.doc === 'privacy' ? <PrivacyPolicyPage /> : <TokushohoPage />;
     }

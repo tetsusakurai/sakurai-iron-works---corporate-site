@@ -31,10 +31,40 @@ CREATE TABLE IF NOT EXISTS services (
   UNIQUE KEY uq_services_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS members (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(255) NOT NULL COMMENT 'ログイン用（小文字で保存）',
+  password_hash VARCHAR(255) NOT NULL,
+  company_name VARCHAR(255) DEFAULT NULL,
+  contact_person VARCHAR(128) NOT NULL COMMENT '担当者名',
+  phone VARCHAR(64) NOT NULL,
+  shipping_address TEXT NOT NULL COMMENT '返送先住所',
+  invoice_payment_allowed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '請求書払い可（管理画面で設定）',
+  last_login_at DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_members_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS member_password_resets (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  member_id BIGINT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL COMMENT 'トークンのSHA-256（平文は保存しない）',
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_member_password_resets_token (token_hash),
+  KEY idx_member_password_resets_member (member_id),
+  CONSTRAINT fk_member_password_resets_member FOREIGN KEY (member_id) REFERENCES members (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS orders (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_number VARCHAR(32) NOT NULL,
   service_id INT UNSIGNED NOT NULL,
+  member_id BIGINT UNSIGNED DEFAULT NULL COMMENT '会員申込の場合の会員ID',
   status VARCHAR(32) NOT NULL DEFAULT 'received',
   created_at DATETIME NOT NULL,
   company_name VARCHAR(255) DEFAULT NULL,
@@ -54,6 +84,12 @@ CREATE TABLE IF NOT EXISTS orders (
   desired_delivery_date DATE NOT NULL,
   confirmed_delivery_date DATE DEFAULT NULL,
   delivery_method VARCHAR(32) NOT NULL,
+  payment_method VARCHAR(32) NOT NULL DEFAULT 'bank_transfer' COMMENT 'invoice/card/bank_transfer/cash',
+  payment_status VARCHAR(32) NOT NULL DEFAULT 'unpaid' COMMENT 'unpaid/invoiced/paid',
+  stripe_checkout_session_id VARCHAR(255) DEFAULT NULL,
+  stripe_payment_link_url TEXT DEFAULT NULL,
+  stripe_payment_intent_id VARCHAR(255) DEFAULT NULL,
+  paid_at DATETIME DEFAULT NULL,
   notes TEXT,
   quoted_amount_yen INT UNSIGNED DEFAULT NULL,
   confirmed_amount_yen INT UNSIGNED DEFAULT NULL,
@@ -68,6 +104,8 @@ CREATE TABLE IF NOT EXISTS orders (
   KEY idx_orders_status (status),
   KEY idx_orders_desired_date (desired_delivery_date),
   KEY idx_orders_confirmed_date (confirmed_delivery_date),
+  KEY idx_orders_member (member_id),
+  KEY idx_orders_stripe_session (stripe_checkout_session_id),
   CONSTRAINT fk_orders_service FOREIGN KEY (service_id) REFERENCES services (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -117,7 +155,7 @@ INSERT INTO services (
   '鉄鋼部品の黒染め加工をWebからお申し込みいただけます。',
   'オンライン受注',
   'ONLINE ORDER',
-  '<h2>黒染めとは</h2><p>鉄鋼部品の表面に四三酸化鉄の被膜を形成する処理です。耐食性の向上と黒色の仕上がりが得られます。機械部品・治具・金具など、量産部品から単品までご相談ください。</p><h2>向いている部品・向いていない部品</h2><p>対応材質・サイズ・重量の上限は、このページ上部の「対応条件」（サービス設定）に表示のとおりです。組立品・ねじ止め部品は事前にご相談ください。</p><h2>申込から納品まで</h2><ol><li>Webでお申し込み（希望納品日をご指定）</li><li>当社より確認・お見積りのご連絡</li><li>部品の送付または持込</li><li>黒染め加工</li><li>納品（返送または引取）・お支払い</li></ol><h2>注意事項</h2><ul><li>脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金・要相談です。</li><li>油分や塗装が厚い部品は事前相談が必要な場合があります。</li><li>色ムラが生じる場合があります。寸法はわずかに変化することがあります。</li></ul><h2>よくある質問</h2><dl><dt>希望納品日は確定しますか？</dt><dd>確定ではありません。確認・見積のご連絡時に調整いたします。部品到着が遅れた場合は納品日もずれます。</dd><dt>寸法が少し大きいのですが？</dt><dd>上限を超える場合はWeb申込をお断りし、お電話でのご相談をお願いしています。</dd></dl>',
+  '<h2>黒染めとは</h2><p>鉄鋼部品の表面に四三酸化鉄の被膜を形成する処理です。耐食性の向上と黒色の仕上がりが得られます。機械部品・治具・金具など、量産部品から単品までご相談ください。</p><h2>向いている部品・向いていない部品</h2><p>対応材質・サイズ・重量の上限は、このページ上部の「対応条件」（サービス設定）に表示のとおりです。組立品・ねじ止め部品は事前にご相談ください。</p><h2>申込から納品まで</h2><ol><li>Webでお申し込み（希望納品日をご指定）</li><li>当社より確認・お見積りのご連絡（請求書払い可の会員は見積なしで部品をお送りください）</li><li>部品の送付または持込</li><li>黒染め加工</li><li>納品（返送または引取）・お支払い</li></ol><h2>注意事項</h2><ul><li>脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金・要相談です。</li><li>油分や塗装が厚い部品は事前相談が必要な場合があります。</li><li>色ムラが生じる場合があります。寸法はわずかに変化することがあります。</li></ul><h2>よくある質問</h2><dl><dt>希望納品日は確定しますか？</dt><dd>確定ではありません。確認・見積のご連絡時に調整いたします。部品到着が遅れた場合は納品日もずれます。</dd><dt>寸法が少し大きいのですが？</dt><dd>上限を超える場合はWeb申込をお断りし、お電話でのご相談をお願いしています。</dd></dl>',
   '鉄鋼のみ対応。ステンレス・アルミ・銅・亜鉛ダイカスト等はお受けできません。',
   1000, 500, 500, 20.00,
   3000, 3, 5,

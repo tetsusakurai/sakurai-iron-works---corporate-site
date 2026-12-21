@@ -17,6 +17,12 @@ export function metaForLocation(loc: SiteLocation): { title: string; description
         '鉄鋼部品の黒染め加工をオンラインで受付。サイズ1000×500×500mm・1個20kgまで。希望納品日をカレンダーで選んでお申し込みください。',
     };
   }
+  if (loc.type === 'member') {
+    return {
+      title: `会員ページ | ${BASE_TITLE}`,
+      description: '櫻井鉄工所の会員登録・ログイン・マイページです。',
+    };
+  }
   if (loc.type === 'legal') {
     if (loc.doc === 'privacy') {
       return {

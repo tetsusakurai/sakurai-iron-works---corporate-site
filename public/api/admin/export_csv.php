@@ -15,7 +15,7 @@ $serviceId = isset($_GET['service_id']) ? (int) $_GET['service_id'] : 0;
 $sql = 'SELECT o.order_number, s.name AS service_name, o.created_at, o.company_name, o.contact_name,
         o.phone, o.email, o.part_name, o.material, o.dim_length_mm, o.dim_width_mm, o.dim_height_mm,
         o.weight_kg, o.quantity, o.desired_delivery_date, o.confirmed_delivery_date,
-        o.delivery_method, o.status, o.quoted_amount_yen, o.confirmed_amount_yen, o.notes
+        o.delivery_method, o.status, o.quoted_amount_yen, o.confirmed_amount_yen, o.payment_method, o.payment_status, o.notes
         FROM orders o INNER JOIN services s ON s.id = o.service_id WHERE 1=1';
 $params = [];
 if ($serviceId > 0) {
@@ -33,7 +33,7 @@ $out = fopen('php://output', 'w');
 fputcsv($out, [
     '受付番号', 'サービス', '申込日時', '会社名', '担当者', '電話', 'メール', '部品名', '材質',
     '長さmm', '幅mm', '高さmm', '重量kg', '数量', '希望納品日', '確定納品日', '受渡', 'ステータス',
-    '見積額', '確定額', '備考',
+    '見積額', '確定額', '支払方法', '支払状況', '備考',
 ]);
 while ($row = $stmt->fetch()) {
     fputcsv($out, array_values($row));

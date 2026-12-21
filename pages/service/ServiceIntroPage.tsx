@@ -70,6 +70,17 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           </p>
         </div>
 
+        {new URLSearchParams(window.location.search).get('payment') === 'success' && (
+          <p className="text-sm font-semibold text-green-900 bg-green-50 border border-green-200 rounded-lg p-3">
+            クレジットカード決済を受け付けました。お支払い確認後に作業・発送いたします。
+          </p>
+        )}
+        {new URLSearchParams(window.location.search).get('payment') === 'cancel' && (
+          <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            決済は完了していません。メール内の決済リンクから再度お手続きいただけます。
+          </p>
+        )}
+
         <ServiceKeyPoints service={service} />
         <ServicePriceLead service={service} />
 
@@ -101,10 +112,20 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           onDateCommit={(d) => goOrder(d)}
         />
 
-        <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} />
+        <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} stripeConfigured={meta.stripeConfigured} />
 
         <p className="text-sm text-gray-600">
           脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金（要相談）。
+        </p>
+        <p className="text-sm text-gray-600">
+          会員登録すると申込時に連絡先が自動入力されます（ゲスト申込も可）。{' '}
+          <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'register' })}>
+            会員登録
+          </button>
+          {' / '}
+          <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'login' })}>
+            ログイン
+          </button>
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center pt-2">

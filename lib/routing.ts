@@ -1,9 +1,19 @@
 import { Page } from '../types';
 
+export type MemberScreen = 'login' | 'register' | 'mypage' | 'password-reset';
+
 export type SiteLocation =
   | { type: 'page'; page: Page }
   | { type: 'service'; slug: string; screen: 'intro' | 'order' }
+  | { type: 'member'; screen: MemberScreen }
   | { type: 'legal'; doc: 'privacy' | 'tokushoho' };
+
+const MEMBER_PATHS: Record<MemberScreen, string> = {
+  login: '/login',
+  register: '/register',
+  mypage: '/mypage',
+  'password-reset': '/password-reset',
+};
 
 const PAGE_PATHS: Record<Page, string> = {
   [Page.TOP]: '/',
@@ -25,6 +35,9 @@ export function pathForLocation(loc: SiteLocation, query?: NavigateQuery): strin
   }
   if (loc.type === 'legal') {
     return loc.doc === 'privacy' ? '/legal/privacy' : '/legal/tokushoho';
+  }
+  if (loc.type === 'member') {
+    return MEMBER_PATHS[loc.screen];
   }
   let base = loc.screen === 'order' ? `/${loc.slug}/order` : `/${loc.slug}`;
   if (query) {
@@ -51,6 +64,12 @@ export function parsePathname(pathname: string): SiteLocation {
   if (path === '/legal/tokushoho') {
     return { type: 'legal', doc: 'tokushoho' };
   }
+  const memberScreen = (Object.entries(MEMBER_PATHS) as [MemberScreen, string][]).find(
+    ([, p]) => p === path
+  )?.[0];
+  if (memberScreen) {
+    return { type: 'member', screen: memberScreen };
+  }
 
   const orderMatch = path.match(/^\/([a-z0-9-]+)\/order$/);
   if (orderMatch) {
@@ -59,7 +78,7 @@ export function parsePathname(pathname: string): SiteLocation {
   const introMatch = path.match(/^\/([a-z0-9-]+)$/);
   if (introMatch && !PATH_TO_PAGE['/' + introMatch[1]]) {
     const slug = introMatch[1];
-    if (!['assets', 'api', 'admin'].includes(slug)) {
+    if (!['assets', 'api', 'admin', 'login', 'register', 'mypage', 'password-reset'].includes(slug)) {
       return { type: 'service', slug, screen: 'intro' };
     }
   }

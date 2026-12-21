@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/business_calendar.php';
+require_once __DIR__ . '/payments.php';
 
 function orders_send_phpmailer(array $config, string $to, string $subject, string $bodyHtml, string $bodyPlain, ?string $replyTo = null): void
 {
@@ -64,13 +65,18 @@ function orders_format_order_plain(array $order, array $service): string
         ...(isset($order['weight_kg']) && $order['weight_kg'] !== null ? ["重量(kg/個): {$order['weight_kg']}"] : []),
         "数量: {$order['quantity']}",
         "受渡方法: {$order['delivery_method']}",
+        '支払方法: ' . (orders_payment_method_labels()[$order['payment_method'] ?? 'bank_transfer'] ?? ($order['payment_method'] ?? 'bank_transfer')),
     ];
     if (!empty($order['notes'])) {
         $lines[] = "備考:\n{$order['notes']}";
     }
     $min = (int) $service['min_price_yen'];
     $lines[] = '';
-    $lines[] = "※最低料金は1ロットあたり{$min}円（税別）・送料別です。見積は別途ご連絡します。";
+    if (($order['payment_method'] ?? '') === 'invoice') {
+        $lines[] = "※最低料金は1ロットあたり{$min}円（税別）・送料別です。請求書払いのため見積連絡は行わず、作業後に請求書をお送りします。";
+    } else {
+        $lines[] = "※最低料金は1ロットあたり{$min}円（税別）・送料別です。見積は別途ご連絡します。";
+    }
     return implode("\n", $lines);
 }
 
@@ -88,7 +94,15 @@ function orders_notify_new_order(array $config, array $order, array $service): v
         $order['email']
     );
 
-    $customerPlain = $plain . "\n\nこの後、内容確認・お見積りのご連絡をいたします。部品到着後の標準納期は{$service['standard_lead_business_days']}営業日です。希望納品日は確定ではありません。\n\n【重要】見積のご連絡があるまで、部品の発送・持込はお控えください。";
+    if (($order['payment_method'] ?? '') === 'invoice') {
+        $customerPlain = $plain . "\n\n請求書払いのため、見積連絡なしで部品をお送り／お持ちください。部品到着後の標準納期は{$service['standard_lead_business_days']}営業日です。作業後に金額を確定し、請求書をお送りします。希望納品日は確定ではありません。";
+    } elseif (($order['payment_method'] ?? '') === 'card') {
+        $customerPlain = $plain . "\n\nこの後、見積を連絡します。金額確定後にクレジットカード決済リンクをお送りします。部品到着後の標準納期は{$service['standard_lead_business_days']}営業日です。希望納品日は確定ではありません。\n\n【重要】見積連絡の前に部品を送らないでください。";
+    } elseif (($order['payment_method'] ?? '') === 'cash') {
+        $customerPlain = $plain . "\n\nこの後、見積を連絡します。お支払いは持込時に現金でお願いします。部品到着後の標準納期は{$service['standard_lead_business_days']}営業日です。希望納品日は確定ではありません。\n\n【重要】見積連絡の前に部品を持ち込まないでください。";
+    } else {
+        $customerPlain = $plain . "\n\nこの後、見積を連絡します。金額確定後に銀行振込のご案内を送ります。部品到着後の標準納期は{$service['standard_lead_business_days']}営業日です。希望納品日は確定ではありません。\n\n【重要】見積連絡の前に部品を送らないでください。";
+    }
     $customerHtml = '<pre style="font-family:Meiryo,sans-serif;white-space:pre-wrap;">' . htmlspecialchars($customerPlain, ENT_QUOTES, 'UTF-8') . '</pre>';
     orders_send_phpmailer(
         $config,

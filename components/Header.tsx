@@ -70,6 +70,16 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
               />
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => onNavigate({ type: 'member', screen: 'mypage' })}
+            className="group relative py-2 text-sm font-medium tracking-wider text-gray-500 hover:text-black transition-colors"
+          >
+            <span className="font-oswald">MEMBER</span>
+            <span className="block text-[10px] text-gray-400 group-hover:text-black transition-colors">
+              会員・マイページ
+            </span>
+          </button>
         </nav>
 
         <button
@@ -99,6 +109,17 @@ export const Header: React.FC<HeaderProps> = ({ activePage, location, onNavigate
                 <span className="text-xs sm:text-sm text-gray-500">{item.label}</span>
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate({ type: 'member', screen: 'mypage' });
+                setMobileMenuOpen(false);
+              }}
+              className="text-left py-4 px-4 -mx-4 rounded-lg transition-colors touch-manipulation text-gray-700 active:bg-gray-50"
+            >
+              <span className="block font-oswald text-base mb-1">MEMBER</span>
+              <span className="text-xs text-gray-500">会員・マイページ</span>
+            </button>
             {publishedServices.map((svc) => (
               <button
                 key={svc.slug}

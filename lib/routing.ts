@@ -17,14 +17,25 @@ const PATH_TO_PAGE: Record<string, Page> = Object.fromEntries(
   Object.entries(PAGE_PATHS).map(([page, path]) => [path, page as Page])
 ) as Record<string, Page>;
 
-export function pathForLocation(loc: SiteLocation): string {
+export type NavigateQuery = Record<string, string | undefined>;
+
+export function pathForLocation(loc: SiteLocation, query?: NavigateQuery): string {
   if (loc.type === 'page') {
     return PAGE_PATHS[loc.page] ?? '/';
   }
   if (loc.type === 'legal') {
     return loc.doc === 'privacy' ? '/legal/privacy' : '/legal/tokushoho';
   }
-  return loc.screen === 'order' ? `/${loc.slug}/order` : `/${loc.slug}`;
+  let base = loc.screen === 'order' ? `/${loc.slug}/order` : `/${loc.slug}`;
+  if (query) {
+    const q = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v != null && v !== '') q.set(k, v);
+    });
+    const s = q.toString();
+    if (s) base += `?${s}`;
+  }
+  return base;
 }
 
 export function parsePathname(pathname: string): SiteLocation {
@@ -56,9 +67,9 @@ export function parsePathname(pathname: string): SiteLocation {
   return { type: 'page', page: Page.TOP };
 }
 
-export function navigateTo(loc: SiteLocation, replace = false): void {
-  const next = pathForLocation(loc);
-  const current = window.location.pathname;
+export function navigateTo(loc: SiteLocation, replace = false, query?: NavigateQuery): void {
+  const next = pathForLocation(loc, query);
+  const current = window.location.pathname + window.location.search;
   if (current !== next) {
     if (replace) {
       window.history.replaceState(loc, '', next);

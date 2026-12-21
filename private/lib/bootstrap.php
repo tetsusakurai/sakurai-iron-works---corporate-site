@@ -8,7 +8,7 @@ function contact_private_root(): string
 /** ドキュメントルート（本番: public_html / 開発: public または dist） */
 function contact_site_root(): string
 {
-    $root = contact_private_root();
+    $root = dirname(contact_private_root());
     foreach (['public_html', 'public', 'dist'] as $name) {
         $dir = $root . DIRECTORY_SEPARATOR . $name;
         if (is_dir($dir)) {

@@ -1,23 +1,53 @@
-import React, { useEffect, useState } from 'react';
-import { Phone, ArrowRight } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Phone } from 'lucide-react';
+import { DeliveryCalendar } from '../../components/orders/DeliveryCalendar';
+import { ServiceEssentialsTable } from '../../components/service/ServiceEssentialsTable';
 import { fetchService } from '../../lib/ordersApi';
-import { SiteLocation } from '../../lib/routing';
-import { ServiceConditions } from '../../components/service/ServiceConditions';
+import { NavigateQuery, SiteLocation } from '../../lib/routing';
 
 interface Props {
   slug: string;
-  onNavigate: (loc: SiteLocation) => void;
+  onNavigate: (loc: SiteLocation, query?: NavigateQuery) => void;
 }
+
+const ApplyButton: React.FC<{ onClick: () => void; className?: string }> = ({ onClick, className = '' }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-black text-white text-base font-semibold px-8 py-3.5 rounded-lg shadow-md hover:bg-gray-900 touch-manipulation ${className}`}
+  >
+    黒染めを申し込む
+    <ArrowRight className="w-5 h-5" />
+  </button>
+);
 
 export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
   const [meta, setMeta] = useState<Awaited<ReturnType<typeof fetchService>> | null>(null);
   const [error, setError] = useState('');
+  const [deliveryMethod, setDeliveryMethod] = useState<'pickup' | 'shipping'>('pickup');
+  const [pickedDate, setPickedDate] = useState('');
 
   useEffect(() => {
     fetchService(slug)
       .then(setMeta)
       .catch((e) => setError(e instanceof Error ? e.message : '読み込みに失敗しました'));
   }, [slug]);
+
+  const minDeliveryDate = useMemo(() => {
+    if (!meta) return '';
+    return meta.minDeliveryDateByMethod[deliveryMethod];
+  }, [meta, deliveryMethod]);
+
+  const goOrder = (date?: string) => {
+    const q: NavigateQuery = { method: deliveryMethod };
+    if (date) q.date = date;
+    onNavigate({ type: 'service', slug, screen: 'order' }, q);
+  };
+
+  const onMethodChange = (method: 'pickup' | 'shipping') => {
+    setDeliveryMethod(method);
+    setPickedDate('');
+  };
 
   if (error) {
     return <div className="pt-24 px-4 text-center text-red-600">{error}</div>;
@@ -26,47 +56,61 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
     return <div className="pt-24 px-4 text-center text-gray-500">読み込み中…</div>;
   }
 
-  const { service, cutoffTime, shippingInboundBusinessDays } = meta;
+  const { service, cutoffTime } = meta;
 
   return (
     <div className="pt-24 pb-16">
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-        <h1 className="text-3xl sm:text-4xl font-mincho font-semibold">{service.name}</h1>
-        {service.tagline && <p className="text-gray-700 leading-relaxed">{service.tagline}</p>}
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+        <div className="space-y-3">
+          <h1 className="text-2xl sm:text-3xl font-mincho font-semibold">{service.name}</h1>
+          <p className="text-gray-800 leading-relaxed">
+            鉄鋼部品の黒染め（四三酸化鉄皮膜）を受け付けています。カレンダーで希望納品日を選び、そのままお申し込みへ進めます。
+          </p>
+          <ApplyButton onClick={() => goOrder(pickedDate || undefined)} />
+        </div>
 
-        <ServiceConditions
-          service={service}
-          cutoffTime={cutoffTime}
-          shippingInboundBusinessDays={shippingInboundBusinessDays}
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-bold text-gray-800">受渡方法（選ぶと最短の希望日が変わります）</legend>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <label className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer ${deliveryMethod === 'pickup' ? 'border-black bg-gray-50' : 'border-gray-200'}`}>
+              <input type="radio" name="intro_delivery" checked={deliveryMethod === 'pickup'} onChange={() => onMethodChange('pickup')} />
+              工場持込・引取
+            </label>
+            <label className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer ${deliveryMethod === 'shipping' ? 'border-black bg-gray-50' : 'border-gray-200'}`}>
+              <input type="radio" name="intro_delivery" checked={deliveryMethod === 'shipping'} onChange={() => onMethodChange('shipping')} />
+              宅配便（送料お客様負担）
+            </label>
+          </div>
+        </fieldset>
+
+        <DeliveryCalendar
+          slug={slug}
+          deliveryMethod={deliveryMethod}
+          value={pickedDate}
+          minDeliveryDate={minDeliveryDate}
+          emphasize
+          onChange={setPickedDate}
+          onDateCommit={(d) => goOrder(d)}
         />
 
-        {service.introHtml ? (
-          <div
-            className="prose prose-sm max-w-none text-gray-700 service-intro-html"
-            dangerouslySetInnerHTML={{ __html: service.introHtml }}
-          />
-        ) : null}
+        <p className="text-xs text-gray-600 text-center">
+          緑色の日付が申込可能です。日付を押すと申込フォームへ進み、選んだ日を引き継ぎます。
+        </p>
 
-        <section className="text-sm text-gray-700 space-y-2">
-          <h2 className="text-lg font-bold text-black">受渡・お支払い（共通）</h2>
-          <ul className="list-disc pl-5 space-y-1">
-            <li>工場持込・引取（平日8:00〜17:00）または宅配便（送料は往復ともお客様負担）</li>
-            <li>法人：請求書払い／個人・初回：銀行振込前払い（持込時は現金可）</li>
-          </ul>
-        </section>
+        <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} />
 
-        <div className="flex flex-col sm:flex-row gap-4">
-          <button
-            type="button"
-            onClick={() => onNavigate({ type: 'service', slug, screen: 'order' })}
-            className="inline-flex items-center justify-center gap-2 bg-black text-white px-6 py-3 rounded touch-manipulation"
+        <p className="text-sm text-gray-600">
+          脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金（要相談）。
+        </p>
+
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center pt-2">
+          <ApplyButton onClick={() => goOrder(pickedDate || undefined)} className="flex-1" />
+          <a
+            href="tel:0289620511"
+            className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 rounded-lg text-sm"
           >
-            お申し込みフォームへ
-            <ArrowRight className="w-4 h-4" />
-          </button>
-          <a href="tel:0289620511" className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 rounded">
             <Phone className="w-4 h-4" />
-            0289-62-0511（平日8:00〜17:00）
+            0289-62-0511
           </a>
         </div>
       </section>

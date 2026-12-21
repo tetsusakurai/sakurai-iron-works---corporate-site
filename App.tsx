@@ -14,7 +14,7 @@ import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { TokushohoPage } from './pages/legal/TokushohoPage';
 import { Page } from './types';
 import { NAV_ITEMS } from './constants';
-import { SiteLocation, navigateTo, parsePathname } from './lib/routing';
+import { NavigateQuery, SiteLocation, navigateTo, parsePathname } from './lib/routing';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -36,11 +36,11 @@ export default function App() {
   };
 
   const handleNavigate = useCallback(
-    (next: SiteLocation) => {
+    (next: SiteLocation, query?: NavigateQuery) => {
       if (isTransitioning || locationKey(location) === locationKey(next)) return;
       setIsTransitioning(true);
       setTimeout(() => {
-        navigateTo(next);
+        navigateTo(next, false, query);
         setLocation(next);
         window.scrollTo(0, 0);
       }, 500);

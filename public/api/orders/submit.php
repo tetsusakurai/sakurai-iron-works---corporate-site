@@ -12,6 +12,8 @@ require_once dirname(__DIR__, 3) . '/private/lib/order_mailer.php';
 require_once dirname(__DIR__, 3) . '/private/lib/orders_rate_limit.php';
 require_once dirname(__DIR__, 3) . '/private/lib/order_submit_token.php';
 require_once dirname(__DIR__, 3) . '/private/lib/logger.php';
+require_once dirname(__DIR__, 3) . '/private/lib/members.php';
+require_once dirname(__DIR__, 3) . '/private/lib/payments.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     orders_json_error(405, 'method_not_allowed', '許可されていないメソッドです。');
@@ -73,6 +75,10 @@ try {
     $qty = (int) ($_POST['quantity'] ?? 0);
     $desired = trim((string) ($_POST['desired_delivery_date'] ?? ''));
     $deliveryMethod = trim((string) ($_POST['delivery_method'] ?? ''));
+    $paymentMethod = trim((string) ($_POST['payment_method'] ?? 'bank_transfer'));
+    if ($paymentMethod === '') {
+        $paymentMethod = 'bank_transfer';
+    }
     $notes = trim((string) ($_POST['notes'] ?? ''));
     $privacy = $_POST['privacy_agreed'] ?? '';
 
@@ -91,6 +97,19 @@ try {
     }
     if ($deliveryMethod === 'pickup' && $address === '') {
         $address = '（持込・引取のため未記入）';
+    }
+    if (!array_key_exists($paymentMethod, orders_payment_method_labels())) {
+        orders_json_error(400, 'validation', '支払方法が正しくありません。');
+    }
+    $member = members_current();
+    if ($paymentMethod === 'invoice' && (!$member || empty($member['invoice_payment_allowed']))) {
+        orders_json_error(403, 'invoice_not_allowed', '請求書払いは、会員登録済みで当社が承認した会社のみご利用いただけます。');
+    }
+    if ($paymentMethod === 'card' && !stripe_is_configured($config)) {
+        orders_json_error(400, 'card_not_ready', 'クレジットカード払いは準備中です。別の支払方法をお選びください。');
+    }
+    if ($paymentMethod === 'cash' && $deliveryMethod !== 'pickup') {
+        orders_json_error(400, 'validation', '現金払いは工場持込の場合のみご利用いただけます。');
     }
 
     orders_validate_optional_dims_and_weight($dimL, $dimW, $dimH, $weight, $service);
@@ -126,16 +145,18 @@ try {
 
     $stmt = $pdo->prepare(
         'INSERT INTO orders (
-            order_number, service_id, status, created_at,
+            order_number, service_id, member_id, status, created_at,
             company_name, contact_person, contact_name, phone, email, shipping_address,
             part_name, material, dim_length_mm, dim_width_mm, dim_height_mm,
-            weight_kg, quantity, desired_delivery_date, delivery_method, notes, ip_key,
+            weight_kg, quantity, desired_delivery_date, delivery_method,
+            payment_method, payment_status, notes, ip_key,
             submit_token, mail_failed
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
     );
     $stmt->execute([
         $orderNumber,
         (int) $service['id'],
+        $member ? (int) $member['id'] : null,
         'received',
         $now,
         $company !== '' ? $company : null,
@@ -153,6 +174,8 @@ try {
         $qty,
         $desired,
         $deliveryMethod,
+        $paymentMethod,
+        'unpaid',
         $notes !== '' ? $notes : null,
         $ipKey,
         $submitToken,
@@ -190,6 +213,7 @@ try {
         'weight_kg' => $weight,
         'quantity' => $qty,
         'delivery_method' => $deliveryMethod === 'pickup' ? '持込・引取' : '宅配便',
+        'payment_method' => $paymentMethod,
         'notes' => $notes,
     ];
 

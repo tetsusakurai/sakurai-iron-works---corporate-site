@@ -9,6 +9,12 @@
 | 管理画面 | `/admin`（noindex） |
 | 公開API | `/api/orders/*` |
 | 管理API | `/api/admin/*`（要ログイン・CSRF） |
+| 会員登録 | `/register` |
+| ログイン | `/login` |
+| マイページ | `/mypage`（登録情報編集・申込履歴） |
+| パスワード再設定 | `/password-reset` |
+| 会員API | `/api/members.php?action=...` |
+| Stripe Webhook | `/api/orders/stripe_webhook.php` |
 
 数値・紹介文の多くは **MySQL の `services` テーブル** と **`app_settings`** にあります。管理画面で変更すると公開ページにも反映されます（紹介の長文は `intro_html`）。
 
@@ -150,6 +156,8 @@ Get-ChildItem -Path public,private -Filter *.php -Recurse | ForEach-Object { php
 - `smtp`, `mail`, `allowed_origins`, `hmac_secret`
 - `db.host`, `db.database`, `db.username`, `db.password`
 - `admin.password_hash`, `admin.session_name`
+- `member.session_name`
+- `stripe.secret_key`, `stripe.webhook_secret`（任意 `stripe.success_url`, `stripe.cancel_url`）
 - `orders_upload.max_files`, `orders_upload.max_file_bytes`
 
 `app_settings`（DB）:
@@ -167,3 +175,51 @@ Get-ChildItem -Path public,private -Filter *.php -Recurse | ForEach-Object { php
 - 管理 API: PHP セッション + CSRF（`X-CSRF-Token`）
 
 テスト申込の手順は本番と同じく `/kurozome/order` から。完了後、管理画面でステータスを `cancelled` にすれば上限カウントから除外されます。
+
+---
+
+## 会員・支払方法（2026-12-21 追加）
+
+### マイグレーション適用（既存本番DB）
+
+デプロイと同時（できれば先）に、phpMyAdmin で対象DBを選択して
+`private/sql/migrate_members_payment_1221.sql` をインポートしてください。
+`members` / `member_password_resets` テーブル作成と `orders` への列追加
+（`member_id`, `payment_method`, `payment_status`, Stripe関連列）を行います。
+存在確認付きのため再実行しても壊れません。新規構築時は `schema.sql` に反映済みです。
+
+### 会員
+
+- 登録項目: メール、パスワード（8文字以上、`password_hash` 保存）、会社名（任意）、担当者名、電話、住所（返送先）。
+- ログイン中は申込フォームに連絡先が自動入力されます。ゲスト申込も可能です。
+- パスワード再設定はメールトークン方式（1時間有効、ハッシュ保存、1回のみ）。
+- マイページで登録情報編集と申込履歴（受付番号・ステータス・希望納品日・金額・支払状況）が見られます。
+- 管理画面「会員」タブで会員一覧と「請求書払い可」フラグを設定できます。
+
+### 支払方法
+
+| 方法 | 流れ |
+|------|------|
+| 請求書払い | 登録＋管理画面で「請求書払い可」の会員のみ選択可。見積連絡なしで部品を受け取り、そのまま加工して作業後に金額確定・請求書発行。確定額＝請求額として管理画面に記録し、支払状況を「請求済み」→「支払済み」に更新 |
+| クレジットカード | 申込→見積連絡で金額確定→管理画面で確定額（税込の請求総額）を入れ「決済リンクを作成・送信」→ Stripe Checkout リンクをメール→ Webhook で支払済みに更新→作業・発送 |
+| 銀行振込（前払い） | 見積確定後、振込確認してから作業 |
+| 持込時現金 | 工場持込の場合のみ。見積確定後に持込・現金払い |
+
+支払状況（未払い／請求済み／支払済み）は管理画面の申込詳細で変更できます。
+
+### Stripe 設定（未設定でも壊れません）
+
+Stripe アカウント作成・本人確認は本人が行います。完了したら
+`private/config.php` に以下を追加してください（値は Git に入れない）。
+
+```php
+'stripe' => [
+    'secret_key' => '（Stripeのシークレットキー）',
+    'webhook_secret' => '（Webhookの署名シークレット）',
+],
+```
+
+- 未設定の間: 申込フォームのクレカは「準備中」で選択不可、管理画面には「Stripe未設定」と表示。サイト・申込・管理画面は通常通り動きます。
+- Stripe ダッシュボードで Webhook を追加: URL `https://sakurai-tekko.jp/api/orders/stripe_webhook.php`、イベント `checkout.session.completed`。署名検証と冪等処理（再送されても二重更新しない）を行います。
+- カード情報は当社サーバーで扱いません（Stripe Checkout ホスト型）。
+- 手数料で損しない運用: 管理画面の申込詳細に「手数料込み金額の目安（手数料3.6%＋消費税目安・実質3.96%、確定額÷0.9604／消費税なし計算 ÷0.964）」を表示します。クレカ払いの見積では、この分を含めた金額を提示するか判断してください（「決済手数料」として別途上乗せ請求する形にはしません）。決済リンクの金額は確定額（税込の請求総額）がそのまま使われます。

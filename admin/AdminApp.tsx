@@ -10,7 +10,20 @@ const STATUSES: Record<string, string> = {
   cancelled: 'キャンセル',
 };
 
-type Tab = 'orders' | 'calendar' | 'settings';
+type Tab = 'orders' | 'members' | 'calendar' | 'settings';
+
+const PAYMENT_METHODS: Record<string, string> = {
+  invoice: '請求書払い（後払い・見積なし）',
+  card: 'クレジットカード',
+  bank_transfer: '銀行振込（前払い）',
+  cash: '持込時現金',
+};
+
+const PAYMENT_STATUSES: Record<string, string> = {
+  unpaid: '未払い',
+  invoiced: '請求済み',
+  paid: '支払済み',
+};
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
@@ -46,12 +59,16 @@ export const AdminApp: React.FC = () => {
     return { year: d.getFullYear(), month: d.getMonth() + 1 };
   });
   const [calByDate, setCalByDate] = useState<Record<string, Record<string, unknown>[]>>({});
+  const [members, setMembers] = useState<Record<string, unknown>[]>([]);
+  const [stripeConfigured, setStripeConfigured] = useState(false);
+  const [adminMessage, setAdminMessage] = useState('');
 
   const refreshSession = useCallback(async () => {
-    const data = await api<{ ok: boolean; authenticated?: boolean; csrfToken?: string }>('/api/admin/session.php');
+    const data = await api<{ ok: boolean; authenticated?: boolean; csrfToken?: string; stripeConfigured?: boolean }>('/api/admin/session.php');
     if (data.authenticated) {
       setAuthed(true);
       setCsrf(data.csrfToken || '');
+      setStripeConfigured(Boolean(data.stripeConfigured));
     }
   }, []);
 
@@ -90,6 +107,7 @@ export const AdminApp: React.FC = () => {
       setCsrf(data.csrfToken);
       setAuthed(true);
       setPassword('');
+      refreshSession().catch(() => undefined);
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'ログイン失敗');
     }
@@ -112,6 +130,15 @@ export const AdminApp: React.FC = () => {
     await openDetail(selectedId);
     await loadOrders();
   };
+
+  const loadMembers = useCallback(async () => {
+    const data = await api<{ members: Record<string, unknown>[] }>('/api/admin/members.php');
+    setMembers(data.members);
+  }, []);
+
+  useEffect(() => {
+    if (authed && tab === 'members') loadMembers().catch((e) => setAdminMessage(e instanceof Error ? e.message : '会員を取得できません'));
+  }, [authed, tab, loadMembers]);
 
   const loadSettings = async () => {
     const data = await api<{ settings: Record<string, string> }>('/api/admin/settings.php');
@@ -156,9 +183,9 @@ export const AdminApp: React.FC = () => {
       <header className="bg-black text-white px-4 py-3 flex flex-wrap gap-3 items-center justify-between">
         <span className="font-bold">櫻井鉄工所 受注管理</span>
         <nav className="flex gap-2 text-sm">
-          {(['orders', 'calendar', 'settings'] as Tab[]).map((t) => (
+          {(['orders', 'members', 'calendar', 'settings'] as Tab[]).map((t) => (
             <button key={t} type="button" className={`px-3 py-1 rounded ${tab === t ? 'bg-white text-black' : 'bg-gray-800'}`} onClick={() => setTab(t)}>
-              {t === 'orders' ? '一覧' : t === 'calendar' ? 'カレンダー' : '設定'}
+              {t === 'orders' ? '一覧' : t === 'members' ? '会員' : t === 'calendar' ? 'カレンダー' : '設定'}
             </button>
           ))}
           <button
@@ -175,6 +202,9 @@ export const AdminApp: React.FC = () => {
       </header>
 
       <main className="max-w-6xl mx-auto p-4 space-y-4">
+        {adminMessage && (
+          <p className="text-sm bg-amber-50 border border-amber-200 rounded px-3 py-2">{adminMessage}</p>
+        )}
         {tab === 'orders' && (
           <>
             <div className="flex flex-wrap gap-2 items-end bg-white p-4 rounded shadow">
@@ -198,7 +228,7 @@ export const AdminApp: React.FC = () => {
             <div className="grid lg:grid-cols-2 gap-4">
               <div className="bg-white rounded shadow overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="border-b text-left text-gray-500"><th className="p-2">受付番号</th><th className="p-2">サービス</th><th className="p-2">納品日</th><th className="p-2">状態</th></tr></thead>
+                  <thead><tr className="border-b text-left text-gray-500"><th className="p-2">受付番号</th><th className="p-2">サービス</th><th className="p-2">納品日</th><th className="p-2">状態</th><th className="p-2">支払</th></tr></thead>
                   <tbody>
                     {orders.map((o) => (
                       <tr
@@ -215,6 +245,10 @@ export const AdminApp: React.FC = () => {
                         <td className="p-2">{String(o.service_name)}</td>
                         <td className="p-2">{String(o.confirmed_delivery_date || o.desired_delivery_date)}</td>
                         <td className="p-2">{STATUSES[String(o.status)] || String(o.status)}</td>
+                        <td className="p-2">
+                          {PAYMENT_METHODS[String(o.payment_method)] || String(o.payment_method || '—')}
+                          <span className="block text-xs text-gray-500">{PAYMENT_STATUSES[String(o.payment_status)] || String(o.payment_status || '')}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -247,6 +281,65 @@ export const AdminApp: React.FC = () => {
                   <label className="block">確定額（円）
                     <input type="number" className="w-full border p-2 mt-1" defaultValue={String(detail.confirmed_amount_yen ?? '')} onBlur={(e) => patchOrder({ confirmed_amount_yen: e.target.value ? Number(e.target.value) : null })} />
                   </label>
+                  <label className="block">支払方法
+                    <select className="w-full border p-2 mt-1" value={String(detail.payment_method || 'bank_transfer')} onChange={(e) => patchOrder({ payment_method: e.target.value })}>
+                      {Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">支払状況
+                    <select className="w-full border p-2 mt-1" value={String(detail.payment_status || 'unpaid')} onChange={(e) => patchOrder({ payment_status: e.target.value })}>
+                      {Object.entries(PAYMENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  </label>
+                  {(() => {
+                    const base = Number(detail.confirmed_amount_yen ?? detail.quoted_amount_yen ?? 0);
+                    if (!base) return null;
+                    const withTax = Math.ceil(base / 0.9604);
+                    const noTax = Math.ceil(base / 0.964);
+                    return (
+                      <p className="text-xs text-gray-600 bg-gray-50 border rounded px-3 py-2">
+                        クレカ手数料込み金額の目安: <strong>{withTax.toLocaleString()}円</strong>
+                        （手数料3.6%＋消費税目安・実質3.96%、確定額÷0.9604）
+                        ／消費税なし計算 {noTax.toLocaleString()}円（÷0.964）。
+                        見積時にこの分を含めた金額を提示するか判断してください。
+                      </p>
+                    );
+                  })()}
+                  {String(detail.payment_method) === 'card' && (
+                    <div className="space-y-2">
+                      {!stripeConfigured && (
+                        <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+                          Stripe未設定です。private/config.php の stripe.secret_key / webhook_secret を設定すると決済リンクを作成できます。
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!stripeConfigured || String(detail.payment_status) === 'paid'}
+                        className="bg-black text-white px-4 py-2 rounded text-sm disabled:opacity-50"
+                        onClick={async () => {
+                          try {
+                            const data = await api<{ url: string; mailFailed: boolean }>('/api/admin/stripe_link.php', {
+                              method: 'POST',
+                              headers: { 'X-CSRF-Token': csrf },
+                              body: JSON.stringify({ id: selectedId }),
+                            });
+                            setAdminMessage(data.mailFailed ? `決済リンクを作成しましたがメール送信に失敗しました: ${data.url}` : '決済リンクを作成し、申込者へメール送信しました。');
+                            await openDetail(selectedId);
+                            await loadOrders();
+                          } catch (e) {
+                            setAdminMessage(e instanceof Error ? e.message : '決済リンクを作成できませんでした');
+                          }
+                        }}
+                      >
+                        決済リンクを作成・送信
+                      </button>
+                      {detail.stripe_payment_link_url ? (
+                        <p className="text-xs break-all">
+                          作成済みリンク: <a className="underline" href={String(detail.stripe_payment_link_url)} target="_blank" rel="noreferrer">{String(detail.stripe_payment_link_url)}</a>
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
                   <label className="block">社内メモ
                     <textarea className="w-full border p-2 mt-1" rows={3} defaultValue={String(detail.internal_memo ?? '')} onBlur={(e) => patchOrder({ internal_memo: e.target.value })} />
                   </label>
@@ -261,6 +354,49 @@ export const AdminApp: React.FC = () => {
               )}
             </div>
           </>
+        )}
+
+        {tab === 'members' && (
+          <div className="bg-white rounded shadow overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-gray-500">
+                  <th className="p-2">会社名</th><th className="p-2">担当者</th><th className="p-2">連絡先</th>
+                  <th className="p-2">申込件数</th><th className="p-2">請求書払い</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={String(m.id)} className="border-b">
+                    <td className="p-2">{String(m.company_name || '（個人）')}</td>
+                    <td className="p-2">{String(m.contact_person)}</td>
+                    <td className="p-2">{String(m.email)}<span className="block text-xs text-gray-500">{String(m.phone)}</span></td>
+                    <td className="p-2">{String(m.order_count)}</td>
+                    <td className="p-2">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={Number(m.invoice_payment_allowed) === 1}
+                          onChange={async (e) => {
+                            await api('/api/admin/members.php', {
+                              method: 'PATCH',
+                              headers: { 'X-CSRF-Token': csrf },
+                              body: JSON.stringify({ id: m.id, invoice_payment_allowed: e.target.checked }),
+                            });
+                            await loadMembers();
+                          }}
+                        />
+                        可
+                      </label>
+                    </td>
+                  </tr>
+                ))}
+                {members.length === 0 && (
+                  <tr><td className="p-4 text-gray-500" colSpan={5}>会員はまだいません。</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {tab === 'calendar' && (

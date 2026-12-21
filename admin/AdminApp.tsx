@@ -201,8 +201,17 @@ export const AdminApp: React.FC = () => {
                   <thead><tr className="border-b text-left text-gray-500"><th className="p-2">受付番号</th><th className="p-2">サービス</th><th className="p-2">納品日</th><th className="p-2">状態</th></tr></thead>
                   <tbody>
                     {orders.map((o) => (
-                      <tr key={String(o.id)} className="border-b hover:bg-gray-50 cursor-pointer" onClick={() => openDetail(Number(o.id))}>
-                        <td className="p-2">{String(o.order_number)}</td>
+                      <tr
+                        key={String(o.id)}
+                        className={`border-b hover:bg-gray-50 cursor-pointer ${Number(o.mail_failed) === 1 ? 'bg-red-50' : ''}`}
+                        onClick={() => openDetail(Number(o.id))}
+                      >
+                        <td className="p-2">
+                          {String(o.order_number)}
+                          {Number(o.mail_failed) === 1 && (
+                            <span className="ml-1 text-[10px] font-bold text-red-700 bg-red-100 px-1 rounded">メール失敗</span>
+                          )}
+                        </td>
                         <td className="p-2">{String(o.service_name)}</td>
                         <td className="p-2">{String(o.confirmed_delivery_date || o.desired_delivery_date)}</td>
                         <td className="p-2">{STATUSES[String(o.status)] || String(o.status)}</td>
@@ -215,6 +224,11 @@ export const AdminApp: React.FC = () => {
               {detail && selectedId && (
                 <div className="bg-white rounded shadow p-4 text-sm space-y-3">
                   <h2 className="font-bold">{String(detail.order_number)}</h2>
+                  {Number(detail.mail_failed) === 1 && (
+                    <p className="text-red-800 bg-red-100 border border-red-200 rounded px-3 py-2 font-semibold">
+                      自動通知メールの送信に失敗しています。SMTP・迷惑メール設定を確認し、お客様へ手動でご連絡ください。
+                    </p>
+                  )}
                   <p>{String(detail.service_name)} · {String(detail.created_at)}</p>
                   <p>{String(detail.contact_name)} / {String(detail.email)} / {String(detail.phone)}</p>
                   <p className="whitespace-pre-wrap">{String(detail.shipping_address)}</p>

@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DeliveryCalendar } from '../../components/orders/DeliveryCalendar';
 import { fitsInBox } from '../../lib/dimensions';
-import { PublicService, fetchService, submitOrder } from '../../lib/ordersApi';
+import { PublicService, fetchCalendar, fetchService, fetchSubmitToken, submitOrder } from '../../lib/ordersApi';
+import { formatJpMonthDay } from '../../lib/formatJpDate';
 import { NavigateQuery, SiteLocation } from '../../lib/routing';
 
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED = ['jpg', 'jpeg', 'png', 'pdf'];
 const FACTORY = '〒322-0011 栃木県鹿沼市白桑田515-5（平日8:00〜17:00）';
+const inputClass = 'w-full border border-gray-300 p-3 rounded text-base min-h-[48px]';
 
 type Step = 'edit' | 'confirm' | 'done';
 
@@ -18,6 +20,7 @@ interface Props {
 
 const empty = {
   company_name: '',
+  contact_person: '',
   contact_name: '',
   phone: '',
   email: '',
@@ -44,6 +47,9 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [faxExt, setFaxExt] = useState('');
+  const [submitToken, setSubmitToken] = useState('');
+  const [inheritedDateInvalid, setInheritedDateInvalid] = useState(false);
+  const [pendingQueryDate, setPendingQueryDate] = useState('');
 
   useEffect(() => {
     fetchService(slug)
@@ -55,12 +61,33 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
     const params = new URLSearchParams(window.location.search);
     const date = params.get('date');
     const method = params.get('method');
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setPendingQueryDate(date);
+    }
     setForm((prev) => ({
       ...prev,
-      ...(date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { desired_delivery_date: date } : {}),
       ...(method === 'pickup' || method === 'shipping' ? { delivery_method: method } : {}),
     }));
   }, []);
+
+  useEffect(() => {
+    if (!meta || !pendingQueryDate) return;
+    const method = form.delivery_method;
+    const [y, m] = pendingQueryDate.split('-').map((n) => parseInt(n, 10));
+    fetchCalendar(slug, y, m, method)
+      .then(({ days }) => {
+        const cell = days.find((d) => d.date === pendingQueryDate);
+        if (cell?.selectable) {
+          setForm((prev) => ({ ...prev, desired_delivery_date: pendingQueryDate }));
+          setInheritedDateInvalid(false);
+        } else {
+          setInheritedDateInvalid(true);
+          setForm((prev) => ({ ...prev, desired_delivery_date: '' }));
+        }
+      })
+      .catch(() => setInheritedDateInvalid(true))
+      .finally(() => setPendingQueryDate(''));
+  }, [meta, pendingQueryDate, form.delivery_method, slug]);
 
   const service: PublicService | null = meta?.service ?? null;
 
@@ -74,27 +101,38 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
   };
 
   const onDeliveryMethodChange = (method: 'pickup' | 'shipping') => {
+    setInheritedDateInvalid(false);
     setForm((prev) => ({
       ...prev,
       delivery_method: method,
       desired_delivery_date: '',
+      shipping_address: method === 'pickup' ? '' : prev.shipping_address,
     }));
   };
 
   const validate = (): string | null => {
-    if (!form.contact_name || !form.phone || !form.email || !form.shipping_address) return 'お名前・連絡先・返送先を入力してください。';
-    if (!form.part_name || !form.material) return '部品名と材質を入力してください。';
+    if (!form.contact_name || !form.phone || !form.email) return 'お名前・電話・メールを入力してください。';
+    if (form.delivery_method === 'shipping' && !form.shipping_address.trim()) {
+      return '宅配便の場合は返送先住所を入力してください。';
+    }
+    if (!form.part_name || !form.quantity) return '部品名と数量を入力してください。';
     if (!form.desired_delivery_date) return '希望納品日をカレンダーで選んでください。';
     if (!form.privacy_agreed) return '個人情報の取扱いに同意してください。';
-    const l = parseInt(form.dim_length_mm, 10);
-    const w = parseInt(form.dim_width_mm, 10);
-    const h = parseInt(form.dim_height_mm, 10);
-    const wt = parseFloat(form.weight_kg);
     const qty = parseInt(form.quantity, 10);
-    if (!l || !w || !h || !wt || !qty) return '寸法・重量・数量は正の数で入力してください。';
-    if (!service) return 'サービス情報を読み込み中です。';
-    if (!fitsInBox(l, w, h, service.maxLengthMm, service.maxWidthMm, service.maxHeightMm) || wt > service.maxWeightKg) {
-      return 'サイズまたは重量が上限を超えています。お電話（0289-62-0511）でご相談ください。';
+    if (!qty || qty <= 0) return '数量は正の数で入力してください。';
+
+    const hasDim =
+      form.dim_length_mm !== '' || form.dim_width_mm !== '' || form.dim_height_mm !== '' || form.weight_kg !== '';
+    if (hasDim) {
+      const l = parseInt(form.dim_length_mm, 10);
+      const w = parseInt(form.dim_width_mm, 10);
+      const h = parseInt(form.dim_height_mm, 10);
+      const wt = parseFloat(form.weight_kg);
+      if (!l || !w || !h || !wt) return '寸法・重量を入力する場合はすべて入力してください。';
+      if (!service) return 'サービス情報を読み込み中です。';
+      if (!fitsInBox(l, w, h, service.maxLengthMm, service.maxWidthMm, service.maxHeightMm) || wt > service.maxWeightKg) {
+        return 'サイズまたは重量が上限を超えています。お電話（0289-62-0511）でご相談ください。';
+      }
     }
     for (const f of files) {
       const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
@@ -105,21 +143,33 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
     return null;
   };
 
-  const goConfirm = () => {
+  const goConfirm = async () => {
     const msg = validate();
     if (msg) {
       setError(msg);
       return;
     }
     setError('');
-    setStep('confirm');
-    window.scrollTo(0, 0);
+    try {
+      const token = await fetchSubmitToken();
+      setSubmitToken(token);
+      setStep('confirm');
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '確認画面へ進めませんでした');
+    }
   };
 
   const doSubmit = async () => {
+    if (submitting) return;
     const msg = validate();
     if (msg) {
       setError(msg);
+      setStep('edit');
+      return;
+    }
+    if (!submitToken) {
+      setError('送信トークンがありません。確認画面からやり直してください。');
       setStep('edit');
       return;
     }
@@ -128,7 +178,9 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
     try {
       const num = await submitOrder({
         service_slug: slug,
+        submit_token: submitToken,
         company_name: form.company_name,
+        contact_person: form.contact_person,
         contact_name: form.contact_name,
         phone: form.phone,
         email: form.email,
@@ -166,6 +218,9 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
         <p className="text-gray-700 text-sm leading-relaxed">
           1〜2営業日以内に見積のご連絡をいたします。部品のお預かり後に納期・金額を確定します。
         </p>
+        <p className="text-sm font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
+          見積のご連絡があるまで、部品の発送・持込はお控えください。
+        </p>
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm space-y-2">
           {form.delivery_method === 'pickup' ? (
             <>
@@ -182,7 +237,7 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
             </>
           )}
         </div>
-        <button type="button" className="text-sm underline" onClick={() => onNavigate({ type: 'service', slug, screen: 'intro' })}>
+        <button type="button" className="text-sm underline min-h-[44px]" onClick={() => onNavigate({ type: 'service', slug, screen: 'intro' })}>
           黒染めトップへ
         </button>
       </div>
@@ -190,6 +245,11 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
   }
 
   const minPrice = service?.minPriceYen ?? 3000;
+  const dimSummary =
+    form.dim_length_mm && form.dim_width_mm && form.dim_height_mm
+      ? `${form.dim_length_mm}×${form.dim_width_mm}×${form.dim_height_mm}mm`
+      : '（未入力）';
+  const weightSummary = form.weight_kg ? `${form.weight_kg}kg` : '（未入力）';
 
   return (
     <div className="pt-24 pb-16 max-w-3xl mx-auto px-4 sm:px-6">
@@ -199,26 +259,26 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
 
       {step === 'confirm' ? (
         <div className="space-y-5 text-sm">
-          <p>内容をご確認のうえ送信してください。</p>
-
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2">
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-5 sm:p-6 space-y-4 text-base">
+            <p className="text-lg font-bold text-gray-900">お申し込み前のお約束</p>
             <p>
-              <span className="text-gray-600">希望納品日：</span>
-              <strong className="text-lg">{form.desired_delivery_date}</strong>
-              <span className="text-gray-500 text-xs block">（希望日であり、部品到着後に確定します）</span>
+              <span className="text-gray-600 block text-sm">希望納品日</span>
+              <strong className="text-xl">{formatJpMonthDay(form.desired_delivery_date)}</strong>
+              <span className="text-gray-500 text-xs block">希望日です。部品到着後に確定します。</span>
             </p>
             <p>
-              <span className="text-gray-600">受渡：</span>
-              <strong>{form.delivery_method === 'pickup' ? '工場持込・引取' : '宅配便（送料お客様負担）'}</strong>
+              <span className="text-gray-600 block text-sm">受渡方法</span>
+              <strong className="text-lg">{form.delivery_method === 'pickup' ? '工場持込・引取' : '宅配便（送料お客様負担）'}</strong>
             </p>
-          </div>
-
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-1">
-            <p className="font-bold text-black">料金・お支払い</p>
             <p>
-              料金は見積連絡後に確定（最低 {minPrice.toLocaleString()} 円税別／1ロット・送料別）
+              <span className="text-gray-600 block text-sm">料金</span>
+              <strong className="text-lg">見積連絡後に確定</strong>
+              <span className="text-gray-600 text-sm block">最低 {minPrice.toLocaleString()} 円税別／送料別</span>
             </p>
-            <p>法人：請求書払い／個人・初回：銀行振込前払い（持込時は現金可）</p>
+            <p>
+              <span className="text-gray-600 block text-sm">お支払い</span>
+              <strong className="text-lg">法人：請求書／個人・初回：振込前払い</strong>
+            </p>
           </div>
 
           <dl className="bg-white border rounded-lg p-4 space-y-2">
@@ -227,6 +287,7 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
               <dd>
                 {form.company_name ? `${form.company_name} / ` : ''}
                 {form.contact_name}
+                {form.contact_person ? `（担当: ${form.contact_person}）` : ''}
               </dd>
             </div>
             <div>
@@ -235,15 +296,17 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
                 {form.phone} / {form.email}
               </dd>
             </div>
-            <div>
-              <dt className="text-gray-500">返送先</dt>
-              <dd>{form.shipping_address}</dd>
-            </div>
+            {form.delivery_method === 'shipping' && (
+              <div>
+                <dt className="text-gray-500">返送先</dt>
+                <dd>{form.shipping_address}</dd>
+              </div>
+            )}
             <div>
               <dt className="text-gray-500">部品</dt>
               <dd>
-                {form.part_name}（{form.material}） {form.dim_length_mm}×{form.dim_width_mm}×{form.dim_height_mm}mm /{' '}
-                {form.weight_kg}kg × {form.quantity}
+                {form.part_name}
+                {form.material ? `（${form.material}）` : ''} {dimSummary} / {weightSummary} × {form.quantity}
               </dd>
             </div>
             {form.notes && (
@@ -259,12 +322,17 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
               </div>
             )}
           </dl>
-          <div className="flex gap-3">
-            <button type="button" onClick={() => setStep('edit')} className="px-4 py-2 border rounded">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button type="button" onClick={() => setStep('edit')} className="px-4 py-3 border rounded min-h-[48px] text-base" disabled={submitting}>
               戻る
             </button>
-            <button type="button" disabled={submitting} onClick={doSubmit} className="px-6 py-2 bg-black text-white rounded disabled:opacity-50">
-              {submitting ? '送信中…' : '送信する'}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={doSubmit}
+              className="px-6 py-3 bg-black text-white rounded-lg font-semibold disabled:opacity-50 min-h-[48px] text-base"
+            >
+              {submitting ? '送信中…' : 'この内容で申し込む'}
             </button>
           </div>
         </div>
@@ -273,76 +341,93 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
           className="space-y-8"
           onSubmit={(e) => {
             e.preventDefault();
-            goConfirm();
+            void goConfirm();
           }}
         >
           <input type="text" name="fax_ext" value={faxExt} onChange={(e) => setFaxExt(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
 
+          {inheritedDateInvalid && (
+            <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
+              リンクから引き継いだ日付は、その日は受付できなくなりました。カレンダーで選び直してください。
+            </p>
+          )}
+
           <fieldset className="space-y-3">
-            <legend className="font-bold text-lg">1. 受渡方法</legend>
-            <label className="flex items-center gap-2 border rounded-lg px-4 py-3">
+            <legend className="font-bold text-lg">1. 受渡方法 *</legend>
+            <label className={`flex items-center gap-2 border rounded-lg px-4 py-3 min-h-[48px] touch-manipulation ${form.delivery_method === 'pickup' ? 'border-black bg-gray-50' : ''}`}>
               <input type="radio" checked={form.delivery_method === 'pickup'} onChange={() => onDeliveryMethodChange('pickup')} />
               工場持込・引取
             </label>
-            <label className="flex items-center gap-2 border rounded-lg px-4 py-3">
+            <label className={`flex items-center gap-2 border rounded-lg px-4 py-3 min-h-[48px] touch-manipulation ${form.delivery_method === 'shipping' ? 'border-black bg-gray-50' : ''}`}>
               <input type="radio" checked={form.delivery_method === 'shipping'} onChange={() => onDeliveryMethodChange('shipping')} />
               宅配便（送料お客様負担）
             </label>
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="font-bold text-lg">2. 希望納品日</legend>
+            <legend className="font-bold text-lg">2. 希望納品日 *</legend>
             <DeliveryCalendar
               slug={slug}
               deliveryMethod={form.delivery_method}
               value={form.desired_delivery_date}
               minDeliveryDate={minDeliveryDate}
-              onChange={(d) => setField('desired_delivery_date', d)}
+              onChange={(d) => {
+                setInheritedDateInvalid(false);
+                setField('desired_delivery_date', d);
+              }}
             />
           </fieldset>
 
           <fieldset className="space-y-3">
             <legend className="font-bold text-lg">3. ご連絡先</legend>
-            <input required placeholder="お名前 *" className="w-full border p-3 rounded" value={form.contact_name} onChange={(e) => setField('contact_name', e.target.value)} />
-            <input required placeholder="電話番号 *" className="w-full border p-3 rounded" value={form.phone} onChange={(e) => setField('phone', e.target.value)} />
-            <input required type="email" placeholder="メールアドレス *" className="w-full border p-3 rounded" value={form.email} onChange={(e) => setField('email', e.target.value)} />
-            <textarea required placeholder="返送先住所 *" className="w-full border p-3 rounded" rows={2} value={form.shipping_address} onChange={(e) => setField('shipping_address', e.target.value)} />
+            <input required placeholder="お名前 *" className={inputClass} value={form.contact_name} onChange={(e) => setField('contact_name', e.target.value)} />
+            <input placeholder="会社名（任意）" className={inputClass} value={form.company_name} onChange={(e) => setField('company_name', e.target.value)} />
+            <input placeholder="担当者名（任意）" className={inputClass} value={form.contact_person} onChange={(e) => setField('contact_person', e.target.value)} />
+            <input required type="tel" placeholder="電話番号 *" className={inputClass} value={form.phone} onChange={(e) => setField('phone', e.target.value)} />
+            <input required type="email" placeholder="メールアドレス *" className={inputClass} value={form.email} onChange={(e) => setField('email', e.target.value)} />
+            {form.delivery_method === 'shipping' && (
+              <textarea
+                required
+                placeholder="返送先住所 *"
+                className={`${inputClass} min-h-[80px]`}
+                rows={2}
+                value={form.shipping_address}
+                onChange={(e) => setField('shipping_address', e.target.value)}
+              />
+            )}
           </fieldset>
 
           <fieldset className="space-y-3">
             <legend className="font-bold text-lg">4. 部品</legend>
-            <input required placeholder="部品名 *" className="w-full border p-3 rounded" value={form.part_name} onChange={(e) => setField('part_name', e.target.value)} />
-            <input required placeholder="材質（鉄鋼） *" className="w-full border p-3 rounded" value={form.material} onChange={(e) => setField('material', e.target.value)} />
+            <input required placeholder="部品名 *" className={inputClass} value={form.part_name} onChange={(e) => setField('part_name', e.target.value)} />
+            <input placeholder="材質（任意・鉄鋼）" className={inputClass} value={form.material} onChange={(e) => setField('material', e.target.value)} />
             <div className="grid grid-cols-3 gap-2">
-              <input required placeholder="長さmm *" inputMode="numeric" className="border p-3 rounded" value={form.dim_length_mm} onChange={(e) => setField('dim_length_mm', e.target.value)} />
-              <input required placeholder="幅mm *" inputMode="numeric" className="border p-3 rounded" value={form.dim_width_mm} onChange={(e) => setField('dim_width_mm', e.target.value)} />
-              <input required placeholder="高さmm *" inputMode="numeric" className="border p-3 rounded" value={form.dim_height_mm} onChange={(e) => setField('dim_height_mm', e.target.value)} />
+              <input placeholder="長さmm" inputMode="numeric" className={`${inputClass} w-full`} value={form.dim_length_mm} onChange={(e) => setField('dim_length_mm', e.target.value)} />
+              <input placeholder="幅mm" inputMode="numeric" className={`${inputClass} w-full`} value={form.dim_width_mm} onChange={(e) => setField('dim_width_mm', e.target.value)} />
+              <input placeholder="高さmm" inputMode="numeric" className={`${inputClass} w-full`} value={form.dim_height_mm} onChange={(e) => setField('dim_height_mm', e.target.value)} />
             </div>
             {service && (
               <p className="text-xs text-gray-500">
-                上限 {service.maxLengthMm}×{service.maxWidthMm}×{service.maxHeightMm}mm・1個{service.maxWeightKg}kgまで
+                入力する場合の上限 {service.maxLengthMm}×{service.maxWidthMm}×{service.maxHeightMm}mm・1個{service.maxWeightKg}kgまで
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <input required placeholder="1個の重量kg *" className="border p-3 rounded" value={form.weight_kg} onChange={(e) => setField('weight_kg', e.target.value)} />
-              <input required placeholder="数量 *" className="border p-3 rounded" value={form.quantity} onChange={(e) => setField('quantity', e.target.value)} />
+              <input placeholder="1個の重量kg（任意）" inputMode="decimal" className={inputClass} value={form.weight_kg} onChange={(e) => setField('weight_kg', e.target.value)} />
+              <input required placeholder="数量 *" inputMode="numeric" className={inputClass} value={form.quantity} onChange={(e) => setField('quantity', e.target.value)} />
             </div>
           </fieldset>
 
-          <details className="border border-gray-200 rounded-lg p-4 bg-gray-50/50">
-            <summary className="font-medium cursor-pointer">任意の項目（会社名・備考・図面）</summary>
-            <div className="mt-4 space-y-3">
-              <input placeholder="会社名（任意）" className="w-full border p-3 rounded bg-white" value={form.company_name} onChange={(e) => setField('company_name', e.target.value)} />
-              <textarea placeholder="備考（任意・マスキングなど）" className="w-full border p-3 rounded bg-white" rows={2} value={form.notes} onChange={(e) => setField('notes', e.target.value)} />
-              <div>
-                <label className="block text-sm mb-1 text-gray-600">写真・図面（任意）</label>
-                <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
-              </div>
+          <fieldset className="space-y-3 border border-gray-200 rounded-lg p-4 bg-gray-50/50">
+            <legend className="font-medium px-1">任意</legend>
+            <textarea placeholder="備考（マスキングなど）" className={`${inputClass} bg-white`} rows={2} value={form.notes} onChange={(e) => setField('notes', e.target.value)} />
+            <div>
+              <label className="block text-sm mb-1 text-gray-600">写真・図面（任意）</label>
+              <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" className="text-base" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
             </div>
-          </details>
+          </fieldset>
 
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={form.privacy_agreed} onChange={(e) => setField('privacy_agreed', e.target.checked)} />
+            <input type="checkbox" className="mt-1 min-w-[20px] min-h-[20px]" checked={form.privacy_agreed} onChange={(e) => setField('privacy_agreed', e.target.checked)} />
             <span>
               <button type="button" className="underline" onClick={() => onNavigate({ type: 'legal', doc: 'privacy' })}>
                 個人情報の取扱い
@@ -355,7 +440,7 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
             </span>
           </label>
 
-          <button type="submit" className="w-full sm:w-auto bg-black text-white px-8 py-3 rounded-lg font-semibold">
+          <button type="submit" className="w-full sm:w-auto bg-black text-white px-8 py-3 min-h-[48px] rounded-lg font-semibold text-base">
             確認画面へ
           </button>
         </form>

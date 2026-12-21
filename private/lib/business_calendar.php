@@ -138,6 +138,59 @@ function orders_min_delivery_date(array $serviceRow, string $deliveryMethod, ?Da
     return orders_add_business_days($reception, $lead);
 }
 
+/** 希望納品日の選択上限（本日から3か月先まで） */
+function orders_max_delivery_date(?DateTimeImmutable $today = null): DateTimeImmutable
+{
+    $today = $today ?? (new DateTimeImmutable('now', orders_tz()));
+    $today = $today->setTime(0, 0, 0);
+    return $today->modify('+3 months');
+}
+
+/**
+ * 任意寸法・重量（いずれか入力時のみ全項目と上限を検証）
+ */
+function orders_validate_optional_dims_and_weight(
+    ?int $dimL,
+    ?int $dimW,
+    ?int $dimH,
+    ?float $weight,
+    array $serviceRow
+): void {
+    $hasDim = ($dimL !== null && $dimL > 0) || ($dimW !== null && $dimW > 0) || ($dimH !== null && $dimH > 0);
+    $hasWeight = $weight !== null && $weight > 0;
+    if (!$hasDim && !$hasWeight) {
+        return;
+    }
+    if ($dimL === null || $dimW === null || $dimH === null || $dimL <= 0 || $dimW <= 0 || $dimH <= 0) {
+        throw new InvalidArgumentException('validation_dims');
+    }
+    if ($weight === null || $weight <= 0) {
+        throw new InvalidArgumentException('validation_dims');
+    }
+    $maxL = (int) $serviceRow['max_length_mm'];
+    $maxW = (int) $serviceRow['max_width_mm'];
+    $maxH = (int) $serviceRow['max_height_mm'];
+    $maxWgt = (float) $serviceRow['max_weight_kg'];
+    if (!orders_dims_fit_box($dimL, $dimW, $dimH, $maxL, $maxW, $maxH) || $weight > $maxWgt) {
+        throw new InvalidArgumentException('size_exceeded');
+    }
+}
+
+/**
+ * トランザクション内で希望納品日の件数をロック付きで取得
+ */
+function orders_count_desired_date_for_update(PDO $pdo, int $serviceId, string $dateYmd): int
+{
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) AS c FROM orders
+         WHERE service_id = ? AND desired_delivery_date = ? AND status NOT IN (\'cancelled\')
+         FOR UPDATE'
+    );
+    $stmt->execute([$serviceId, $dateYmd]);
+    $row = $stmt->fetch();
+    return (int) ($row['c'] ?? 0);
+}
+
 /**
  * 外形寸法が上限箱に収まるか（向き自由）
  *
@@ -176,13 +229,14 @@ function orders_count_by_desired_date(int $serviceId, DateTimeImmutable $from, D
 }
 
 /**
- * @return list<array{date:string,selectable:bool,reason:?string,count:int,limit:int}>
+ * @return list<array{date:string,selectable:bool,reason:?string}>
  */
 function orders_calendar_month(int $serviceId, int $year, int $month, array $serviceRow, string $deliveryMethod): array
 {
     $deliveryMethod = orders_normalize_delivery_method($deliveryMethod);
     $limit = (int) $serviceRow['daily_order_limit'];
     $minDelivery = orders_min_delivery_date($serviceRow, $deliveryMethod);
+    $maxDelivery = orders_max_delivery_date();
     $start = new DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month), orders_tz());
     $end = $start->modify('last day of this month');
     $counts = orders_count_by_desired_date($serviceId, $start, $end);
@@ -198,6 +252,9 @@ function orders_calendar_month(int $serviceId, int $year, int $month, array $ser
         if ($d < $today) {
             $selectable = false;
             $reason = 'past';
+        } elseif ($d > $maxDelivery) {
+            $selectable = false;
+            $reason = 'beyond_max';
         } elseif (orders_is_closure($d)) {
             $selectable = false;
             $reason = 'closed';
@@ -213,8 +270,6 @@ function orders_calendar_month(int $serviceId, int $year, int $month, array $ser
             'date' => $key,
             'selectable' => $selectable,
             'reason' => $reason,
-            'count' => $count,
-            'limit' => $limit,
         ];
     }
 

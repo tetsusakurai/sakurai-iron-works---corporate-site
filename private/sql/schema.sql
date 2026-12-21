@@ -38,16 +38,17 @@ CREATE TABLE IF NOT EXISTS orders (
   status VARCHAR(32) NOT NULL DEFAULT 'received',
   created_at DATETIME NOT NULL,
   company_name VARCHAR(255) DEFAULT NULL,
+  contact_person VARCHAR(128) DEFAULT NULL COMMENT '担当者名（任意）',
   contact_name VARCHAR(128) NOT NULL,
   phone VARCHAR(64) NOT NULL,
   email VARCHAR(255) NOT NULL,
   shipping_address TEXT NOT NULL,
   part_name VARCHAR(255) NOT NULL,
-  material VARCHAR(128) NOT NULL,
-  dim_length_mm INT UNSIGNED NOT NULL,
-  dim_width_mm INT UNSIGNED NOT NULL,
-  dim_height_mm INT UNSIGNED NOT NULL,
-  weight_kg DECIMAL(8,2) NOT NULL,
+  material VARCHAR(128) DEFAULT NULL,
+  dim_length_mm INT UNSIGNED DEFAULT NULL,
+  dim_width_mm INT UNSIGNED DEFAULT NULL,
+  dim_height_mm INT UNSIGNED DEFAULT NULL,
+  weight_kg DECIMAL(8,2) DEFAULT NULL,
   quantity INT UNSIGNED NOT NULL,
   service_extra_json JSON DEFAULT NULL,
   desired_delivery_date DATE NOT NULL,
@@ -58,13 +59,23 @@ CREATE TABLE IF NOT EXISTS orders (
   confirmed_amount_yen INT UNSIGNED DEFAULT NULL,
   internal_memo TEXT,
   ip_key VARCHAR(64) DEFAULT NULL,
+  mail_failed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '通知メール送信失敗',
+  submit_token VARCHAR(64) DEFAULT NULL COMMENT '二重送信防止',
   PRIMARY KEY (id),
   UNIQUE KEY uq_orders_number (order_number),
+  UNIQUE KEY uq_orders_submit_token (submit_token),
   KEY idx_orders_service (service_id),
   KEY idx_orders_status (status),
   KEY idx_orders_desired_date (desired_delivery_date),
   KEY idx_orders_confirmed_date (confirmed_delivery_date),
   CONSTRAINT fk_orders_service FOREIGN KEY (service_id) REFERENCES services (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_submit_tokens (
+  token CHAR(32) NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (token),
+  KEY idx_order_submit_tokens_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS order_files (

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CalendarDay, calendarReasonLabel, fetchCalendar } from '../../lib/ordersApi';
+import { formatJpMonthDay } from '../../lib/formatJpDate';
 
 interface Props {
   slug: string;
@@ -17,11 +18,16 @@ function toYm(d: Date) {
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
+function ymToIndex(year: number, month: number) {
+  return year * 12 + (month - 1);
+}
+
 function cellClass(cell: CalendarDay, selected: boolean, loading: boolean): string {
   if (selected) return 'bg-black text-white ring-2 ring-black';
   if (!cell.selectable || loading) {
     if (cell.reason === 'full') return 'bg-red-50 text-red-400 border border-red-100';
     if (cell.reason === 'before_min') return 'bg-amber-50 text-amber-500/80 border border-amber-100';
+    if (cell.reason === 'beyond_max') return 'bg-gray-100 text-gray-400 border border-gray-100';
     if (cell.reason === 'closed') return 'bg-gray-200 text-gray-400';
     return 'bg-gray-100 text-gray-400';
   }
@@ -43,6 +49,12 @@ export const DeliveryCalendar: React.FC<Props> = ({
   const [days, setDays] = useState<CalendarDay[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const maxYm = useMemo(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 3);
+    return toYm(d);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,9 +80,12 @@ export const DeliveryCalendar: React.FC<Props> = ({
   const shiftMonth = (delta: number) => {
     const d = new Date(year, month - 1 + delta, 1);
     const next = toYm(d);
+    if (ymToIndex(next.year, next.month) > ymToIndex(maxYm.year, maxYm.month)) return;
     setYear(next.year);
     setMonth(next.month);
   };
+
+  const canGoNext = ymToIndex(year, month) < ymToIndex(maxYm.year, maxYm.month);
 
   const dayMap = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
 
@@ -79,7 +94,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
   const lastDate = new Date(year, month, 0).getDate();
   for (let day = 1; day <= lastDate; day++) {
     const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    cells.push(dayMap.get(key) ?? { date: key, selectable: false, reason: 'closed', count: 0, limit: 0 });
+    cells.push(dayMap.get(key) ?? { date: key, selectable: false, reason: 'closed' });
   }
 
   const pick = (cell: CalendarDay) => {
@@ -95,39 +110,35 @@ export const DeliveryCalendar: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <p className="font-bold text-base sm:text-lg">希望納品日を選ぶ</p>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => shiftMonth(-1)} className="p-2 rounded hover:bg-gray-100" aria-label="前月">
+          <button type="button" onClick={() => shiftMonth(-1)} className="p-2 min-h-[44px] min-w-[44px] rounded hover:bg-gray-100 touch-manipulation" aria-label="前月">
             <ChevronLeft className="w-5 h-5" />
           </button>
           <span className="font-medium min-w-[6.5rem] text-center">
             {year}年{month}月
           </span>
-          <button type="button" onClick={() => shiftMonth(1)} className="p-2 rounded hover:bg-gray-100" aria-label="翌月">
+          <button
+            type="button"
+            disabled={!canGoNext}
+            onClick={() => shiftMonth(1)}
+            className="p-2 min-h-[44px] min-w-[44px] rounded hover:bg-gray-100 disabled:opacity-30 touch-manipulation"
+            aria-label="翌月"
+          >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
       </div>
 
       {minDeliveryDate && (
-        <p className="text-sm text-gray-700 mb-3 bg-gray-50 border border-gray-100 rounded px-3 py-2">
-          いちばん早い希望日: <strong>{minDeliveryDate}</strong>
-          <span className="text-gray-500 text-xs ml-1">（確定ではなく、部品到着後に調整します）</span>
+        <p className="text-sm text-gray-800 mb-2 font-medium">
+          最短の希望納品日：<strong>{formatJpMonthDay(minDeliveryDate)}</strong>
         </p>
       )}
 
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-600 mb-3">
-        <li className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded border border-emerald-200 bg-emerald-50" /> 申込可
-        </li>
-        <li className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded bg-gray-200" /> 土日祝
-        </li>
-        <li className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded bg-amber-50 border border-amber-100" /> 最短納期前
-        </li>
-        <li className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded bg-red-50 border border-red-100" /> 上限・満員
-        </li>
-      </ul>
+      <p className="text-xs text-gray-600 mb-3 leading-relaxed">
+        <span className="inline-block w-3 h-3 rounded border border-emerald-200 bg-emerald-50 align-middle mr-1" />
+        緑＝申込可／灰＝休業／黄＝最短より前／赤＝満員
+      </p>
+      <p className="text-xs text-gray-600 mb-3">希望日です。確定日は見積連絡のときに決まります。</p>
 
       {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
       {loading && <p className="text-xs text-gray-500 mb-2">カレンダーを更新中…</p>}

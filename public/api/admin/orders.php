@@ -40,7 +40,7 @@ if ($method === 'GET') {
     $q = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
 
     $sql = 'SELECT o.id, o.order_number, o.created_at, o.company_name, o.contact_name, o.part_name,
-            o.quantity, o.desired_delivery_date, o.confirmed_delivery_date, o.status,
+            o.quantity, o.desired_delivery_date, o.confirmed_delivery_date, o.status, o.mail_failed,
             s.name AS service_name, s.slug AS service_slug
             FROM orders o INNER JOIN services s ON s.id = o.service_id WHERE 1=1';
     $params = [];

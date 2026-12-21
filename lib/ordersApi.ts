@@ -20,8 +20,6 @@ export interface CalendarDay {
   date: string;
   selectable: boolean;
   reason: string | null;
-  count: number;
-  limit: number;
 }
 
 export async function fetchService(slug: string) {
@@ -59,9 +57,20 @@ export async function fetchCalendar(
   return data as { days: CalendarDay[]; minDeliveryDate: string };
 }
 
+export async function fetchSubmitToken(): Promise<string> {
+  const res = await fetch('/api/orders/submit_token.php');
+  const data = await res.json();
+  if (!data.ok) {
+    throw new Error(data.message || '送信準備に失敗しました');
+  }
+  return data.submitToken as string;
+}
+
 export interface OrderFormPayload {
   service_slug: string;
+  submit_token: string;
   company_name: string;
+  contact_person: string;
   contact_name: string;
   phone: string;
   email: string;
@@ -107,6 +116,8 @@ export function calendarReasonLabel(reason: string | null): string {
       return '受付終了';
     case 'past':
       return '過去';
+    case 'beyond_max':
+      return '選択上限（3か月先まで）';
     default:
       return '';
   }

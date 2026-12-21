@@ -14,6 +14,7 @@ import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { TokushohoPage } from './pages/legal/TokushohoPage';
 import { Page } from './types';
 import { NAV_ITEMS } from './constants';
+import { applyPageMeta } from './lib/pageMeta';
 import { NavigateQuery, SiteLocation, navigateTo, parsePathname } from './lib/routing';
 
 export default function App() {
@@ -28,6 +29,10 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  useEffect(() => {
+    applyPageMeta(location);
+  }, [location]);
 
   const locationKey = (loc: SiteLocation) => {
     if (loc.type === 'page') return `p:${loc.page}`;

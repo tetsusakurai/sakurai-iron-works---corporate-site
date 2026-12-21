@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Phone } from 'lucide-react';
 import { DeliveryCalendar } from '../../components/orders/DeliveryCalendar';
 import { ServiceEssentialsTable } from '../../components/service/ServiceEssentialsTable';
+import { ServiceKeyPoints } from '../../components/service/ServiceKeyPoints';
+import { ServicePriceLead } from '../../components/service/ServicePriceLead';
 import { fetchService } from '../../lib/ordersApi';
 import { NavigateQuery, SiteLocation } from '../../lib/routing';
 
@@ -14,7 +16,7 @@ const ApplyButton: React.FC<{ onClick: () => void; className?: string }> = ({ on
   <button
     type="button"
     onClick={onClick}
-    className={`inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-black text-white text-base font-semibold px-8 py-3.5 rounded-lg shadow-md hover:bg-gray-900 touch-manipulation ${className}`}
+    className={`inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-black text-white text-base font-semibold px-8 py-3.5 min-h-[48px] rounded-lg shadow-md hover:bg-gray-900 touch-manipulation ${className}`}
   >
     黒染めを申し込む
     <ArrowRight className="w-5 h-5" />
@@ -60,23 +62,29 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
 
   return (
     <div className="pt-24 pb-16">
-      <section className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 space-y-8">
         <div className="space-y-3">
           <h1 className="text-2xl sm:text-3xl font-mincho font-semibold">{service.name}</h1>
           <p className="text-gray-800 leading-relaxed">
             鉄鋼部品の黒染め（四三酸化鉄皮膜）を受け付けています。カレンダーで希望納品日を選び、そのままお申し込みへ進めます。
           </p>
-          <ApplyButton onClick={() => goOrder(pickedDate || undefined)} />
         </div>
+
+        <ServiceKeyPoints service={service} />
+        <ServicePriceLead service={service} />
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-bold text-gray-800">受渡方法（選ぶと最短の希望日が変わります）</legend>
           <div className="flex flex-col sm:flex-row gap-2">
-            <label className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer ${deliveryMethod === 'pickup' ? 'border-black bg-gray-50' : 'border-gray-200'}`}>
+            <label
+              className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 min-h-[48px] cursor-pointer touch-manipulation ${deliveryMethod === 'pickup' ? 'border-black bg-gray-50' : 'border-gray-200'}`}
+            >
               <input type="radio" name="intro_delivery" checked={deliveryMethod === 'pickup'} onChange={() => onMethodChange('pickup')} />
               工場持込・引取
             </label>
-            <label className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 cursor-pointer ${deliveryMethod === 'shipping' ? 'border-black bg-gray-50' : 'border-gray-200'}`}>
+            <label
+              className={`flex-1 flex items-center gap-2 border rounded-lg px-4 py-3 min-h-[48px] cursor-pointer touch-manipulation ${deliveryMethod === 'shipping' ? 'border-black bg-gray-50' : 'border-gray-200'}`}
+            >
               <input type="radio" name="intro_delivery" checked={deliveryMethod === 'shipping'} onChange={() => onMethodChange('shipping')} />
               宅配便（送料お客様負担）
             </label>
@@ -93,10 +101,6 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           onDateCommit={(d) => goOrder(d)}
         />
 
-        <p className="text-xs text-gray-600 text-center">
-          緑色の日付が申込可能です。日付を押すと申込フォームへ進み、選んだ日を引き継ぎます。
-        </p>
-
         <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} />
 
         <p className="text-sm text-gray-600">
@@ -107,7 +111,7 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           <ApplyButton onClick={() => goOrder(pickedDate || undefined)} className="flex-1" />
           <a
             href="tel:0289620511"
-            className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 rounded-lg text-sm"
+            className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 min-h-[48px] rounded-lg text-sm touch-manipulation"
           >
             <Phone className="w-4 h-4" />
             0289-62-0511

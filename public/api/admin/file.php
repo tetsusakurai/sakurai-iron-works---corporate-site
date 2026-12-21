@@ -26,8 +26,11 @@ if (!is_readable($path)) {
     exit;
 }
 
-header('Content-Type: ' . $file['mime_type']);
-header('Content-Disposition: inline; filename="' . rawurlencode($file['original_name']) . '"');
+header('X-Content-Type-Options: nosniff');
+$mime = (string) $file['mime_type'];
+header('Content-Type: ' . $mime);
+$disposition = stripos($mime, 'application/pdf') === 0 ? 'attachment' : 'inline';
+header('Content-Disposition: ' . $disposition . '; filename="' . rawurlencode($file['original_name']) . '"');
 header('Content-Length: ' . (string) filesize($path));
 readfile($path);
 exit;

@@ -5,7 +5,7 @@
  */
 function contact_send_mail(array $config, array $fields, array $attachments): void
 {
-    $phpmailerDir = dirname(__DIR__, 2) . '/public/api/phpmailer/src';
+    $phpmailerDir = contact_phpmailer_src_dir();
     if (!is_file($phpmailerDir . '/PHPMailer.php')) {
         contact_json_error(500, 'phpmailer_not_found', 'メール送信の準備ができていません。お電話にてご連絡ください。');
     }

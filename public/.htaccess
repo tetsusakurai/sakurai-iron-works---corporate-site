@@ -14,6 +14,9 @@ AddHandler x-httpd-php .php
 RewriteEngine On
 RewriteBase /
 
+# Web ルート外の private 相当パスへのアクセスを拒否（SPA に流さない）
+RewriteRule ^private/ - [F,L]
+
 # APIエンドポイントと既存ファイルはそのまま通す
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d [OR]

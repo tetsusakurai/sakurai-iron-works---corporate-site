@@ -5,7 +5,7 @@ require_once __DIR__ . '/business_calendar.php';
 
 function orders_send_phpmailer(array $config, string $to, string $subject, string $bodyHtml, string $bodyPlain, ?string $replyTo = null): void
 {
-    $phpmailerDir = dirname(__DIR__, 2) . '/public/api/phpmailer/src';
+    $phpmailerDir = contact_phpmailer_src_dir();
     require_once $phpmailerDir . '/Exception.php';
     require_once $phpmailerDir . '/PHPMailer.php';
     require_once $phpmailerDir . '/SMTP.php';

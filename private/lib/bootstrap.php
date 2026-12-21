@@ -5,6 +5,24 @@ function contact_private_root(): string
     return dirname(__DIR__);
 }
 
+/** ドキュメントルート（本番: public_html / 開発: public または dist） */
+function contact_site_root(): string
+{
+    $root = contact_private_root();
+    foreach (['public_html', 'public', 'dist'] as $name) {
+        $dir = $root . DIRECTORY_SEPARATOR . $name;
+        if (is_dir($dir)) {
+            return $dir;
+        }
+    }
+    return $root . DIRECTORY_SEPARATOR . 'public_html';
+}
+
+function contact_phpmailer_src_dir(): string
+{
+    return contact_site_root() . '/api/phpmailer/src';
+}
+
 function contact_load_config(): array
 {
     $path = contact_private_root() . '/config.php';

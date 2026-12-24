@@ -283,14 +283,14 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
           受付番号: <strong className="text-xl">{orderNumber}</strong>
         </p>
         {doneEstimate && (
-          <div className="text-sm bg-gray-50 border border-gray-200 rounded-lg p-4">
+          <div className="text-sm bg-emerald-50 border border-emerald-200 rounded-lg p-4">
             <EstimatePriceBreakdown
               estimate={doneEstimate}
               webQuote={webQuote}
-              totalClassName="font-bold text-gray-900 text-lg"
-              lineClassName="text-gray-800 font-mono text-sm"
+              totalClassName="font-bold text-emerald-950 text-lg"
+              lineClassName="text-emerald-900 font-mono text-sm"
             />
-            <p className="text-xs text-gray-600 mt-2">お申し込み時の見積です。</p>
+            <p className="text-xs text-emerald-800 mt-2">お申し込み時の見積です。</p>
           </div>
         )}
         {form.payment_method === 'invoice' ? (
@@ -349,14 +349,14 @@ export const ServiceOrderPage: React.FC<Props> = ({ slug, onNavigate }) => {
 
       {step === 'confirm' ? (
         <div className="space-y-5 text-sm">
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 sm:p-6 space-y-4 text-base">
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-5 sm:p-6 space-y-4 text-base">
             <p className="text-lg font-bold text-gray-900">お申し込み前のお約束</p>
             <p>
               <span className="text-gray-600 block text-sm">希望納品日</span>
               <strong className="text-xl">{formatDeliveryDayLabel(form.desired_delivery_date)}</strong>
               {isRushDate && meta?.pickupRush && (
-                <span className="text-gray-700 text-sm block mt-1">
-                  特急（枠空き）— 見積に割増を含みます。
+                <span className="text-amber-900 text-sm block mt-1 font-medium">
+                  特急（枠空き）— 見積に {meta.pickupRush.surchargePercent}% の割増を含みます。
                 </span>
               )}
               <span className="text-gray-500 text-xs block">希望日です。部品到着後に確定します。</span>

@@ -23,15 +23,15 @@ export const WeightEstimateNotice: React.FC<{
     );
   }
   return (
-    <div className="text-sm bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+    <div className="text-sm bg-emerald-50 border border-emerald-200 rounded-lg p-3 space-y-2">
       <EstimatePriceBreakdown
         estimate={estimate}
         webQuote={pricePerKgConfigured}
-        totalClassName="font-bold text-gray-900 text-base"
-        lineClassName="text-gray-800 font-mono text-[13px] sm:text-sm leading-relaxed"
-        hintClassName="text-xs text-gray-600 leading-relaxed"
+        totalClassName="font-bold text-emerald-950 text-base"
+        lineClassName="text-emerald-900 font-mono text-[13px] sm:text-sm leading-relaxed"
+        hintClassName="text-xs text-emerald-800/90 leading-relaxed"
       />
-      <p className="text-xs text-gray-600">
+      <p className="text-xs text-emerald-800">
         {estimate.minApplied
           ? '少ロットは1ロットあたりの最低料金がかかります。まとめてご依頼いただくとkg単価に近づきます。'
           : '料金は重量×kg単価で計算します（サイズは料金に影響しません）。'}

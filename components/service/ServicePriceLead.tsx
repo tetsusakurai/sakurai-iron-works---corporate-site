@@ -30,8 +30,8 @@ export const ServicePriceLead: React.FC<{ service: PublicService; pickupRush?: P
         部品到着後 {service.standardLeadBusinessDays} 営業日（希望納品日は目安です）
       </p>
       {pickupRush?.enabled && (pickupRush.sameDayTel || pickupWeb || shipWeb) && (
-        <p className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 space-y-2">
-          <span className="font-semibold block text-gray-900">特急（枠空き・割増あり）：</span>
+        <p className="text-sm text-amber-950 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
+          <span className="font-bold block">特急（枠空き・割増 {pickupRush.surchargePercent}%）：</span>
           {pickupRush.sameDayTel && (
             <span className="block">
               工場持込の<strong>当日は TEL</strong>（0289-62-0511）。翌日以降の黄色が特急枠です。

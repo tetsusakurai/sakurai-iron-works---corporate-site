@@ -28,22 +28,20 @@ function ymToIndex(year: number, month: number) {
 
 function cellClass(cell: CalendarDay, selected: boolean): string {
   if (selected) {
-    return cell.rush
-      ? 'bg-gray-700 text-white ring-1 ring-gray-500'
-      : 'bg-gray-900 text-white ring-1 ring-gray-700';
+    return cell.rush ? 'bg-yellow-500 text-white ring-2 ring-yellow-600' : 'bg-black text-white ring-2 ring-black';
   }
   if (!cell.selectable) {
-    if (cell.reason === 'full') return 'bg-gray-50 text-gray-400 border border-gray-100';
-    if (cell.reason === 'tel') return 'bg-gray-100 text-gray-700 border border-gray-300 font-medium';
-    if (cell.reason === 'before_min') return 'bg-gray-50 text-gray-400 border border-gray-100';
-    if (cell.reason === 'beyond_max') return 'bg-gray-50 text-gray-400 border border-gray-100';
-    if (cell.reason === 'closed') return 'bg-gray-100 text-gray-400';
-    return 'bg-gray-50 text-gray-400';
+    if (cell.reason === 'full') return 'bg-red-50 text-red-400 border border-red-100';
+    if (cell.reason === 'tel') return 'bg-orange-100 text-orange-950 border border-orange-300 font-semibold';
+    if (cell.reason === 'before_min') return 'bg-gray-100 text-gray-400 border border-gray-200';
+    if (cell.reason === 'beyond_max') return 'bg-gray-100 text-gray-400 border border-gray-100';
+    if (cell.reason === 'closed') return 'bg-gray-200 text-gray-400';
+    return 'bg-gray-100 text-gray-400';
   }
   if (cell.rush) {
-    return 'bg-white text-gray-800 border border-dashed border-gray-400 hover:bg-gray-50 cursor-pointer';
+    return 'bg-yellow-100 text-yellow-950 border-2 border-yellow-400 hover:bg-yellow-200 font-semibold cursor-pointer shadow-sm';
   }
-  return 'bg-white text-gray-900 border border-gray-200 hover:bg-gray-50 cursor-pointer';
+  return 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 font-medium cursor-pointer';
 }
 
 export const DeliveryCalendar: React.FC<Props> = ({
@@ -53,7 +51,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
   onChange,
   minDeliveryDate,
   minPickupRushDate,
-  pickupRushSurchargePercent: _pickupRushSurchargePercent,
+  pickupRushSurchargePercent,
   onDateCommit,
   emphasize = false,
 }) => {
@@ -65,6 +63,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
   const [error, setError] = useState('');
   const [rushMeta, setRushMeta] = useState<{
     minPickupRushDate?: string;
+    surchargePercent?: number;
     pickupSameDayTel?: boolean;
   }>({});
 
@@ -90,6 +89,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
           );
           setRushMeta({
             minPickupRushDate: data.minPickupRushDate,
+            surchargePercent: data.pickupRushSurchargePercent,
             pickupSameDayTel: data.pickupSameDayTel,
           });
         }
@@ -120,6 +120,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
   const dayMap = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const selectedCell = value ? dayMap.get(value) : undefined;
   const effectiveMinRush = minPickupRushDate ?? rushMeta.minPickupRushDate;
+  const effectiveSurcharge = pickupRushSurchargePercent ?? rushMeta.surchargePercent;
   const effectiveSameDayTel = rushMeta.pickupSameDayTel;
   const showRushHint =
     (deliveryMethod === 'pickup' && effectiveSameDayTel) ||
@@ -169,29 +170,28 @@ export const DeliveryCalendar: React.FC<Props> = ({
           標準の最短希望納品日：<strong>{formatJpMonthDay(minDeliveryDate)}</strong>
         </p>
       )}
-      <p className="text-xs text-gray-600 mb-3">
-        希望日です。部品到着後に納品日を確定します。
-        {showRushHint && (
-          <span className="block mt-1">
-            {deliveryMethod === 'pickup' && effectiveSameDayTel && (
-              <>
-                当日の特急持込は TEL（
-                <a href="tel:0289620511" className="underline">
-                  0289-62-0511
-                </a>
-                ）でご相談ください。
-                {effectiveMinRush && effectiveMinRush !== minDeliveryDate ? ' ' : null}
-              </>
-            )}
-            {effectiveMinRush && effectiveMinRush !== minDeliveryDate && (
-              <>
-                翌日以降の点線枠は特急枠です。枠に空きがあれば {formatDeliveryDayLabel(effectiveMinRush)} から Web
-                で選べます（割増あり）。実線枠は標準納期です。
-              </>
-            )}
-          </span>
-        )}
-      </p>
+      <p className="text-xs text-gray-600 mb-2">希望日です。部品到着後に納品日を確定します。</p>
+      {showRushHint && (
+        <p className="text-xs text-gray-500 mb-3 leading-relaxed">
+          {deliveryMethod === 'pickup' && effectiveSameDayTel && (
+            <>
+              当日の特急持込は TEL（
+              <a href="tel:0289620511" className="text-gray-600 underline">
+                0289-62-0511
+              </a>
+              ）でご相談ください。
+              {effectiveMinRush && effectiveMinRush !== minDeliveryDate ? ' ' : null}
+            </>
+          )}
+          {effectiveMinRush && effectiveMinRush !== minDeliveryDate && (
+            <>
+              翌日以降の黄色は特急枠です。枠に空きがあれば {formatDeliveryDayLabel(effectiveMinRush)} から Web
+              で選べます（割増
+              {typeof effectiveSurcharge === 'number' ? ` ${effectiveSurcharge}%` : ''}）。緑は標準納期。
+            </>
+          )}
+        </p>
+      )}
 
       {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
       {loading && <p className="text-xs text-gray-500 mb-2">カレンダーを更新中…</p>}
@@ -212,7 +212,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
           const title = !cell.selectable
             ? calendarReasonLabel(cell.reason)
             : cell.rush
-              ? '特急（割増あり）・タップして選択'
+              ? '特急（見積割増）・タップして選択'
               : 'タップして選択';
           return (
             <button
@@ -229,7 +229,7 @@ export const DeliveryCalendar: React.FC<Props> = ({
                 <span className="block leading-tight">{dayNum}</span>
               )}
               {cell.selectable && !selected && (
-                <span className="block text-[9px] leading-none text-gray-500">{cell.rush ? '特急' : '可'}</span>
+                <span className="block text-[9px] leading-none font-semibold">{cell.rush ? '特急' : '可'}</span>
               )}
               {!cell.selectable && cell.reason === 'full' && (
                 <span className="block text-[9px] leading-none text-gray-400">満</span>
@@ -239,8 +239,10 @@ export const DeliveryCalendar: React.FC<Props> = ({
         })}
       </div>
       {selectedCell?.rush && (
-        <p className="text-sm text-gray-700 mt-3 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
-          選択中は<strong>特急</strong>のため、見積に<strong>割増</strong>が入ります。お支払い・入金確認後、できるだけ早く
+        <p className="text-sm text-yellow-950 mt-3 bg-yellow-50 border-2 border-yellow-300 rounded-lg px-3 py-2">
+          選択中は<strong>特急</strong>のため、見積に<strong>割増</strong>が入ります（+
+          {typeof effectiveSurcharge === 'number' ? <strong>{effectiveSurcharge}%</strong> : '割増'}
+          ）。お支払い・入金確認後、できるだけ早く
           {deliveryMethod === 'pickup' ? 'お持ち' : 'お送り'}ください。
         </p>
       )}

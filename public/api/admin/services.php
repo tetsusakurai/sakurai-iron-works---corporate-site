@@ -34,7 +34,7 @@ if ($method === 'PATCH' || $method === 'POST') {
 
     $fields = [];
     $params = [];
-    $intFields = ['max_length_mm', 'max_width_mm', 'max_height_mm', 'min_price_yen', 'standard_lead_business_days', 'daily_order_limit', 'sort_order'];
+    $intFields = ['max_length_mm', 'max_width_mm', 'max_height_mm', 'min_price_yen', 'price_per_kg_yen', 'standard_lead_business_days', 'daily_order_limit', 'sort_order'];
     $floatFields = ['max_weight_kg'];
 
     foreach ($intFields as $f) {

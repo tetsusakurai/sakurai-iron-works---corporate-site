@@ -8,6 +8,7 @@ require_once dirname(__DIR__, 3) . '/private/lib/orders_http.php';
 require_once dirname(__DIR__, 3) . '/private/lib/services_repo.php';
 require_once dirname(__DIR__, 3) . '/private/lib/business_calendar.php';
 require_once dirname(__DIR__, 3) . '/private/lib/order_uploads.php';
+require_once dirname(__DIR__, 3) . '/private/lib/order_estimate.php';
 require_once dirname(__DIR__, 3) . '/private/lib/order_mailer.php';
 require_once dirname(__DIR__, 3) . '/private/lib/orders_rate_limit.php';
 require_once dirname(__DIR__, 3) . '/private/lib/order_submit_token.php';
@@ -114,6 +115,7 @@ try {
 
     orders_validate_optional_dims_and_weight($dimL, $dimW, $dimH, $weight, $service);
     orders_validate_desired_date((int) $service['id'], $desired, $service, $deliveryMethod);
+    $isRush = orders_is_rush_delivery_date($desired, $service, $deliveryMethod);
 
     orders_check_rate_limit($config, $email);
 
@@ -138,6 +140,9 @@ try {
         orders_json_error(400, 'date_full', '選択した希望納品日は受付上限に達しました。別の日付をお選びください。');
     }
 
+    $weightEstimate = orders_compute_weight_estimate($service, $weight, $qty, $isRush);
+    $quotedAmountYen = $weightEstimate !== null ? $weightEstimate['totalYen'] : null;
+
     $orderNumber = orders_next_order_number($pdo, (string) $service['code']);
     $now = (new DateTimeImmutable('now', orders_tz()))->format('Y-m-d H:i:s');
     $configSecret = $config['hmac_secret'] ?? '';
@@ -149,9 +154,9 @@ try {
             company_name, contact_person, contact_name, phone, email, shipping_address,
             part_name, material, dim_length_mm, dim_width_mm, dim_height_mm,
             weight_kg, quantity, desired_delivery_date, delivery_method,
-            payment_method, payment_status, notes, ip_key,
+            payment_method, payment_status, quoted_amount_yen, notes, ip_key,
             submit_token, mail_failed
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
     );
     $stmt->execute([
         $orderNumber,
@@ -176,7 +181,10 @@ try {
         $deliveryMethod,
         $paymentMethod,
         'unpaid',
-        $notes !== '' ? $notes : null,
+        $quotedAmountYen,
+        $isRush
+            ? (($notes !== '' ? $notes . "\n\n" : '') . '【特急】標準納期より前の希望日（割増見積）')
+            : ($notes !== '' ? $notes : null),
         $ipKey,
         $submitToken,
         0,
@@ -214,7 +222,11 @@ try {
         'quantity' => $qty,
         'delivery_method' => $deliveryMethod === 'pickup' ? '持込・引取' : '宅配便',
         'payment_method' => $paymentMethod,
-        'notes' => $notes,
+        'notes' => $isRush
+            ? (($notes !== '' ? $notes . "\n\n" : '') . '【特急】標準納期より前の希望日（割増見積）')
+            : $notes,
+        'pickup_rush' => $isRush,
+        'rush' => $isRush,
     ];
 
     $mailFailed = false;
@@ -240,7 +252,10 @@ try {
         'date_not_selectable' => '希望納品日が選べない状態です。カレンダーで選び直してください。',
         'date_out_of_range' => '希望納品日が範囲外です。',
         'size_exceeded' => 'サイズまたは重量が上限を超えています。お電話（0289-62-0511）でご相談ください。',
-        'validation_dims' => '寸法・重量はすべて入力するか、すべて空欄にしてください。',
+        'validation_dims' => '寸法を入力する場合は長さ・幅・高さをすべて入力してください。',
+        'validation_weight' => '重量の形式が正しくありません。',
+        'validation_weight_required' => '見積のため、1個の重量（kg）を入力してください。',
+        'validation_dims_weight' => '重量のみ入力してください（寸法の入力は不要です）。',
     ];
     orders_json_error(400, $code, $messages[$code] ?? '入力内容を確認してください。');
 } catch (PDOException $e) {

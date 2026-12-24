@@ -26,7 +26,7 @@ export const ServiceEssentialsTable: React.FC<Props> = ({ service, cutoffTime, s
           <th className="px-3 py-2.5 bg-gray-50 text-gray-600 font-medium align-top">お支払い</th>
           <td className="px-3 py-2.5">
             請求書払い（承認済み会員のみ・見積なし、作業後に請求）／クレジットカード
-            {stripeConfigured ? '（見積確定後に決済リンク）' : '（準備中）'}
+            {stripeConfigured ? '（申込時の見積額で決済リンク）' : '（準備中）'}
             ／銀行振込前払い／持込時現金
           </td>
         </tr>

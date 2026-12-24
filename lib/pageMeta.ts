@@ -8,13 +8,13 @@ export function metaForLocation(loc: SiteLocation): { title: string; description
       return {
         title: `黒染めのお申し込み | ${BASE_TITLE}`,
         description:
-          '鉄鋼部品の黒染め加工をWebからお申し込みいただけます。希望納品日を選び、必要事項を入力してください。最低3,000円税別・見積で確定。',
+          '鉄鋼部品の黒染め加工をWebからお申し込みいただけます。800円/kg（税別）でその場見積。希望納品日を選び、重量・個数を入力してください。',
       };
     }
     return {
       title: `黒染め（四三酸化鉄被膜）オンライン受注 | ${BASE_TITLE}`,
       description:
-        '鉄鋼部品の黒染め加工をオンラインで受付。サイズ1000×500×500mm・1個20kgまで。希望納品日をカレンダーで選んでお申し込みください。',
+        '鉄鋼部品の黒染め加工をオンラインで受付。850×850×1000mm・1個5kgまで。800円/kg（税別）でWeb見積。希望納品日をカレンダーで選んでお申し込みください。',
     };
   }
   if (loc.type === 'member') {

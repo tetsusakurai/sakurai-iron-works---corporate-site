@@ -25,13 +25,22 @@ try {
     }
     $deliveryMethod = orders_normalize_delivery_method($deliveryMethod);
     $days = orders_calendar_month((int) $row['id'], $year, $month, $row, $deliveryMethod);
-    orders_json_ok([
+    $payload = [
         'year' => $year,
         'month' => $month,
         'deliveryMethod' => $deliveryMethod,
         'days' => $days,
         'minDeliveryDate' => orders_min_delivery_date($row, $deliveryMethod)->format('Y-m-d'),
-    ]);
+    ];
+    if (orders_pickup_rush_enabled()) {
+        $payload['pickupSameDayTel'] = $deliveryMethod === 'pickup' && orders_pickup_same_day_tel((int) $row['id'], $row);
+        $webRush = orders_earliest_web_rush_date((int) $row['id'], $row, $deliveryMethod);
+        if ($webRush !== null) {
+            $payload['minPickupRushDate'] = $webRush->format('Y-m-d');
+        }
+        $payload['pickupRushSurchargePercent'] = orders_pickup_rush_surcharge_percent();
+    }
+    orders_json_ok($payload);
 } catch (Throwable $e) {
     orders_json_error(503, 'server_error', 'カレンダーを取得できません。');
 }

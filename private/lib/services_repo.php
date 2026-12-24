@@ -18,6 +18,7 @@ function orders_service_row_to_public(array $row): array
         'maxHeightMm' => (int) $row['max_height_mm'],
         'maxWeightKg' => (float) $row['max_weight_kg'],
         'minPriceYen' => (int) $row['min_price_yen'],
+        'pricePerKgYen' => (int) ($row['price_per_kg_yen'] ?? 0),
         'standardLeadBusinessDays' => (int) $row['standard_lead_business_days'],
         'dailyOrderLimit' => (int) $row['daily_order_limit'],
         'isPublished' => (bool) $row['is_published'],

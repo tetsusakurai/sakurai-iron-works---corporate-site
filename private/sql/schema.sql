@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS services (
   max_height_mm INT UNSIGNED NOT NULL DEFAULT 500,
   max_weight_kg DECIMAL(8,2) NOT NULL DEFAULT 20.00,
   min_price_yen INT UNSIGNED NOT NULL DEFAULT 3000,
-  standard_lead_business_days INT UNSIGNED NOT NULL DEFAULT 3,
+  price_per_kg_yen INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '概算見積用kg単価（税別）、0=未設定',
+  standard_lead_business_days INT UNSIGNED NOT NULL DEFAULT 5,
   daily_order_limit INT UNSIGNED NOT NULL DEFAULT 5,
   is_published TINYINT(1) NOT NULL DEFAULT 0,
   sort_order INT NOT NULL DEFAULT 0,
@@ -148,7 +149,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 INSERT INTO services (
   code, slug, name, tagline, nav_label, nav_en_label, intro_html, materials_note,
   max_length_mm, max_width_mm, max_height_mm, max_weight_kg,
-  min_price_yen, standard_lead_business_days, daily_order_limit,
+  min_price_yen, price_per_kg_yen, standard_lead_business_days, daily_order_limit,
   is_published, sort_order
 ) VALUES (
   'KZ', 'kurozome', '黒染め（四三酸化鉄被膜処理）',
@@ -157,16 +158,18 @@ INSERT INTO services (
   'ONLINE ORDER',
   '<h2>黒染めとは</h2><p>鉄鋼部品の表面に四三酸化鉄の被膜を形成する処理です。耐食性の向上と黒色の仕上がりが得られます。機械部品・治具・金具など、量産部品から単品までご相談ください。</p><h2>向いている部品・向いていない部品</h2><p>対応材質・サイズ・重量の上限は、このページ上部の「対応条件」（サービス設定）に表示のとおりです。組立品・ねじ止め部品は事前にご相談ください。</p><h2>申込から納品まで</h2><ol><li>Webでお申し込み（希望納品日をご指定）</li><li>当社より確認・お見積りのご連絡（請求書払い可の会員は見積なしで部品をお送りください）</li><li>部品の送付または持込</li><li>黒染め加工</li><li>納品（返送または引取）・お支払い</li></ol><h2>注意事項</h2><ul><li>脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金・要相談です。</li><li>油分や塗装が厚い部品は事前相談が必要な場合があります。</li><li>色ムラが生じる場合があります。寸法はわずかに変化することがあります。</li></ul><h2>よくある質問</h2><dl><dt>希望納品日は確定しますか？</dt><dd>確定ではありません。確認・見積のご連絡時に調整いたします。部品到着が遅れた場合は納品日もずれます。</dd><dt>寸法が少し大きいのですが？</dt><dd>上限を超える場合はWeb申込をお断りし、お電話でのご相談をお願いしています。</dd></dl>',
   '鉄鋼のみ対応。ステンレス・アルミ・銅・亜鉛ダイカスト等はお受けできません。',
-  1000, 500, 500, 20.00,
-  3000, 3, 5,
+  850, 850, 1000, 5.00,
+  3000, 800, 5, 5,
   1, 10
 ) ON DUPLICATE KEY UPDATE slug = slug;
 
 INSERT INTO app_settings (setting_key, setting_value) VALUES
   ('order_cutoff_time', '15:00'),
-  ('shipping_inbound_business_days', '2'),
+  ('shipping_inbound_business_days', '4'),
   ('order_notify_email', 'tetsumasakurai@sakurai-tekko.jp'),
   ('order_from_email', 'no-reply@sakurai-tekko.jp'),
   ('order_from_name', '櫻井鉄工所 受付'),
-  ('status_change_email_enabled', '1')
+  ('status_change_email_enabled', '1'),
+  ('pickup_rush_enabled', '1'),
+  ('pickup_rush_surcharge_percent', '50')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;

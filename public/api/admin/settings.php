@@ -10,7 +10,14 @@ require_once dirname(__DIR__, 3) . '/private/lib/business_calendar.php';
 orders_admin_require_login();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-$keys = ['order_cutoff_time', 'shipping_inbound_business_days', 'order_notify_email', 'status_change_email_enabled'];
+$keys = [
+    'order_cutoff_time',
+    'shipping_inbound_business_days',
+    'order_notify_email',
+    'status_change_email_enabled',
+    'pickup_rush_enabled',
+    'pickup_rush_surcharge_percent',
+];
 
 if ($method === 'GET') {
     $out = [];
@@ -41,6 +48,12 @@ if ($method === 'PATCH' || $method === 'POST') {
         }
         if ($k === 'status_change_email_enabled' && !in_array($v, ['0', '1'], true)) {
             orders_json_error(400, 'validation', 'メール通知設定が正しくありません。');
+        }
+        if ($k === 'pickup_rush_enabled' && !in_array($v, ['0', '1'], true)) {
+            orders_json_error(400, 'validation', '持込短納期の設定が正しくありません。');
+        }
+        if ($k === 'pickup_rush_surcharge_percent' && (!ctype_digit($v) || (int) $v < 0 || (int) $v > 500)) {
+            orders_json_error(400, 'validation', '短納期割増率が正しくありません（0〜500）。');
         }
         $stmt->execute([$k, $v]);
     }

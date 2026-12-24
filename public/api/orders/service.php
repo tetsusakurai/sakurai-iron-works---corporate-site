@@ -38,6 +38,21 @@ orders_json_ok([
         'shipping' => orders_min_delivery_date($row, 'shipping')->format('Y-m-d'),
     ],
     'receptionDate' => orders_reception_business_date()->format('Y-m-d'),
+    'pickupRush' => [
+        'enabled' => orders_pickup_rush_enabled(),
+        'earliestDate' => orders_pickup_earliest_delivery_date()->format('Y-m-d'),
+        'sameDayTel' => orders_pickup_same_day_tel((int) $row['id'], $row),
+        'earliestWebDate' => (static function () use ($row): ?string {
+            $d = orders_pickup_earliest_web_rush_date((int) $row['id'], $row);
+            return $d?->format('Y-m-d');
+        })(),
+        'shippingEarliestWebDate' => (static function () use ($row): ?string {
+            $d = orders_earliest_web_rush_date((int) $row['id'], $row, 'shipping');
+            return $d?->format('Y-m-d');
+        })(),
+        'shippingInboundBusinessDays' => orders_shipping_inbound_business_days(),
+        'surchargePercent' => orders_pickup_rush_surcharge_percent(),
+    ],
     'stripeConfigured' => (static function (): bool {
         try {
             return stripe_is_configured(contact_load_config());

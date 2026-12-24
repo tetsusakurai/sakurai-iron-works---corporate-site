@@ -1,27 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Phone } from 'lucide-react';
+import { Phone } from 'lucide-react';
 import { DeliveryCalendar } from '../../components/orders/DeliveryCalendar';
 import { ServiceEssentialsTable } from '../../components/service/ServiceEssentialsTable';
 import { ServiceKeyPoints } from '../../components/service/ServiceKeyPoints';
 import { ServicePriceLead } from '../../components/service/ServicePriceLead';
-import { fetchService } from '../../lib/ordersApi';
+import { fetchService, rushEarliestWebDate } from '../../lib/ordersApi';
 import { NavigateQuery, SiteLocation } from '../../lib/routing';
 
 interface Props {
   slug: string;
   onNavigate: (loc: SiteLocation, query?: NavigateQuery) => void;
 }
-
-const ApplyButton: React.FC<{ onClick: () => void; className?: string }> = ({ onClick, className = '' }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-black text-white text-base font-semibold px-8 py-3.5 min-h-[48px] rounded-lg shadow-md hover:bg-gray-900 touch-manipulation ${className}`}
-  >
-    黒染めを申し込む
-    <ArrowRight className="w-5 h-5" />
-  </button>
-);
 
 export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
   const [meta, setMeta] = useState<Awaited<ReturnType<typeof fetchService>> | null>(null);
@@ -81,10 +70,8 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           </p>
         )}
 
-        <ServiceKeyPoints service={service} />
-        <ServicePriceLead service={service} />
-
-        <fieldset className="space-y-2">
+        <div className="space-y-8">
+          <fieldset className="space-y-2">
           <legend className="text-sm font-bold text-gray-800">受渡方法（選ぶと最短の希望日が変わります）</legend>
           <div className="flex flex-col sm:flex-row gap-2">
             <label
@@ -107,37 +94,50 @@ export const ServiceIntroPage: React.FC<Props> = ({ slug, onNavigate }) => {
           deliveryMethod={deliveryMethod}
           value={pickedDate}
           minDeliveryDate={minDeliveryDate}
+          minPickupRushDate={rushEarliestWebDate(meta.pickupRush, deliveryMethod) || undefined}
+          pickupRushSurchargePercent={meta.pickupRush?.surchargePercent}
           emphasize
           onChange={setPickedDate}
           onDateCommit={(d) => goOrder(d)}
         />
 
-        <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} stripeConfigured={meta.stripeConfigured} />
+          <div className="space-y-4" aria-labelledby="service-price-under-calendar">
+            <h2 id="service-price-under-calendar" className="text-lg font-bold text-gray-900">
+              料金の目安
+            </h2>
+            <ServiceKeyPoints service={service} />
+            <ServicePriceLead service={service} pickupRush={meta.pickupRush} />
+          </div>
 
-        <p className="text-sm text-gray-600">
-          脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金（要相談）。
-        </p>
-        <p className="text-sm text-gray-600">
-          会員登録すると申込時に連絡先が自動入力されます（ゲスト申込も可）。{' '}
-          <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'register' })}>
-            会員登録
-          </button>
-          {' / '}
-          <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'login' })}>
-            ログイン
-          </button>
-        </p>
+          <p className="text-sm text-gray-600">
+            会員登録すると申込時に連絡先が自動入力されます（ゲスト申込も可）。{' '}
+            <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'register' })}>
+              会員登録
+            </button>
+            {' / '}
+            <button type="button" className="underline" onClick={() => onNavigate({ type: 'member', screen: 'login' })}>
+              ログイン
+            </button>
+          </p>
 
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center pt-2">
-          <ApplyButton onClick={() => goOrder(pickedDate || undefined)} className="flex-1" />
           <a
             href="tel:0289620511"
-            className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 min-h-[48px] rounded-lg text-sm touch-manipulation"
+            className="inline-flex items-center justify-center gap-2 border border-gray-300 px-6 py-3 min-h-[48px] rounded-lg text-sm touch-manipulation w-full sm:w-auto"
           >
             <Phone className="w-4 h-4" />
             0289-62-0511
           </a>
         </div>
+
+        <section className="space-y-6 border-t border-gray-200 pt-8" aria-labelledby="service-conditions-heading">
+          <h2 id="service-conditions-heading" className="text-lg font-bold text-gray-900">
+            対応条件・納期の詳細
+          </h2>
+          <ServiceEssentialsTable service={service} cutoffTime={cutoffTime} stripeConfigured={meta.stripeConfigured} />
+          <p className="text-sm text-gray-600">
+            脱脂・防錆油塗布は料金に含みます。錆取り・マスキングは別料金（要相談）。
+          </p>
+        </section>
       </section>
     </div>
   );

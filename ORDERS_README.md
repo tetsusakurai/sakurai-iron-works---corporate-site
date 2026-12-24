@@ -109,6 +109,16 @@ UPDATE services SET is_published = 0 WHERE slug = 'test-machining';
 
 黒染めの `intro_html` 更新は `services.slug='kurozome'` の `intro_html` を編集します。数値は管理画面のサービス設定で変更し、紹介ページの「対応条件」ブロックに自動反映されます。
 
+### 黒染めの概算見積（kg単価）
+
+| 項目 | 内容 |
+|------|------|
+| 計算 | **1個の重量（kg）× 数量 × kg単価（税別）**。最低料金を下回る場合は最低料金を適用。サイズは料金に影響しません |
+| DB | `services.price_per_kg_yen`（0 のとき概算は表示されない） |
+| 上限 | `max_length_mm` / `max_width_mm` / `max_height_mm`、 `max_weight_kg`（申込・バリデーションに使用） |
+| 初期値反映 | 新規インストールは `schema.sql`。既存DBは `private/sql/migrate_kurozome_quote.sql` を実行（黒染め: 850×850×1000mm・5kg・800円/kg） |
+| 管理画面 | サービス一覧で「kg単価」「寸法・重量上限」「最低料金」を編集可能 |
+
 ---
 
 ## 希望納品日・受付上限のルール
@@ -118,11 +128,12 @@ UPDATE services SET is_published = 0 WHERE slug = 'test-machining';
 | カウント単位 | **希望納品日**（`desired_delivery_date`）ごと、サービス別 |
 | キャンセル | `status=cancelled` は**上限に含めない** |
 | 確定納品日 | 管理画面で `confirmed_delivery_date` を変更しても、**既存申込の希望日ベースの上限カウントは変わりません**（申込時点の希望日で枠を消費）。カレンダー表示は確定日優先 |
-| 最短希望日 | **持込・引取**: 申込受付日から `standard_lead_business_days` 営業日後以降 |
-| | **宅配便**: 上記 + `shipping_inbound_business_days`（初期2）営業日 → 合計5営業日（3+2） |
+| 最短希望日（標準） | **持込・引取**: 受付営業日から `standard_lead_business_days` 営業日後以降 |
+| | **宅配便**: 上記 + `shipping_inbound_business_days`（初期4）営業日 → 合計9営業日（5+4） |
+| 持込・短納期 | `pickup_rush_enabled=1` のとき、**その希望日の枠に空きがあれば**標準最短より前（受付営業日＝当日持込想定）も選択可。見積で `pickup_rush_surcharge_percent`（初期50%）割増を案内 |
 | 締切 | `order_cutoff_time`（初期 15:00）以降は翌営業日受付扱い |
 
-`shipping_inbound_business_days` は管理画面「設定」または `app_settings` で変更可能です。
+`shipping_inbound_business_days`・持込短納期は管理画面「設定」または `app_settings` で変更可能です。既存DBには `private/sql/migrate_pickup_rush.sql` を実行してください。
 
 ---
 
@@ -130,8 +141,26 @@ UPDATE services SET is_published = 0 WHERE slug = 'test-machining';
 
 ```bash
 npm install
+```
+
+**手元に MySQL が無い／起動できない場合（簡単）**
+
+`.env.development` で本番 API を参照します。`npm run dev` のみで画面・カレンダーまで確認できます（申込・会員登録・ログインは本番 DB に届くので注意）。会員の POST は本番側の `allowed_origins` に localhost が無くても、Vite プロキシが Origin を差し替えます。
+
+```bash
+npm run dev    # http://localhost:3000
+```
+
+**ローカル PHP + MySQL で全部動かす場合**
+
+`.env.development` の `DEV_API_TARGET` を `http://127.0.0.1:8080` にし、ターミナルを2つ使います。
+
+```bash
+npm run dev:api   # 127.0.0.1:8080（XAMPP の MySQL を起動し schema.sql を投入）
 npm run dev
 ```
+
+`Unexpected token '<'` → Vite 再起動。`一時的に取得できません` → DB 未接続（上記の本番参照 or ローカル MySQL）。
 
 PHP + MySQL がある場合:
 

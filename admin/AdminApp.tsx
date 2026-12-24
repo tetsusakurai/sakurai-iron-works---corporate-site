@@ -266,7 +266,15 @@ export const AdminApp: React.FC = () => {
                   <p>{String(detail.service_name)} · {String(detail.created_at)}</p>
                   <p>{String(detail.contact_name)} / {String(detail.email)} / {String(detail.phone)}</p>
                   <p className="whitespace-pre-wrap">{String(detail.shipping_address)}</p>
-                  <p>{String(detail.part_name)}（{String(detail.material)}） {String(detail.dim_length_mm)}×{String(detail.dim_width_mm)}×{String(detail.dim_height_mm)}mm</p>
+                  <p>
+                    {String(detail.part_name)}
+                    {detail.material ? `（${String(detail.material)}）` : ''}
+                    {detail.dim_length_mm != null && detail.dim_width_mm != null && detail.dim_height_mm != null
+                      ? ` ${String(detail.dim_length_mm)}×${String(detail.dim_width_mm)}×${String(detail.dim_height_mm)}mm`
+                      : ''}
+                    {detail.weight_kg != null ? ` ${String(detail.weight_kg)}kg` : ''}
+                    {detail.quantity != null ? ` ×${String(detail.quantity)}` : ''}
+                  </p>
                   <label className="block">ステータス
                     <select className="w-full border p-2 mt-1" value={String(detail.status)} onChange={(e) => patchOrder({ status: e.target.value })}>
                       {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -430,6 +438,21 @@ export const AdminApp: React.FC = () => {
               <label className="block mb-2">宅配到着想定（営業日・最短希望日に加算）
                 <input className="border p-2 w-full mt-1" value={settings.shipping_inbound_business_days || ''} onChange={(e) => setSettings((s) => ({ ...s, shipping_inbound_business_days: e.target.value }))} />
               </label>
+              <label className="flex items-center gap-2 mb-2">
+                <input
+                  type="checkbox"
+                  checked={(settings.pickup_rush_enabled || '1') === '1'}
+                  onChange={(e) => setSettings((s) => ({ ...s, pickup_rush_enabled: e.target.checked ? '1' : '0' }))}
+                />
+                短納期：枠が空きなら標準納期より前も受付（持込の当日はTEL・翌日以降はWeb／宅配は到着想定日以降）
+              </label>
+              <label className="block mb-2">短納期の割増率（%・見積案内用）
+                <input
+                  className="border p-2 w-full mt-1"
+                  value={settings.pickup_rush_surcharge_percent ?? '50'}
+                  onChange={(e) => setSettings((s) => ({ ...s, pickup_rush_surcharge_percent: e.target.value }))}
+                />
+              </label>
               <label className="block mb-2">通知先メール
                 <input className="border p-2 w-full mt-1" value={settings.order_notify_email || ''} onChange={(e) => setSettings((s) => ({ ...s, order_notify_email: e.target.value }))} />
               </label>
@@ -476,6 +499,10 @@ export const AdminApp: React.FC = () => {
                     }} /></label>
                     <label>最低料金<input type="number" className="border p-1 w-full" defaultValue={Number(s.minPriceYen)} onBlur={async (e) => {
                       await api('/api/admin/services.php', { method: 'PATCH', headers: { 'X-CSRF-Token': csrf }, body: JSON.stringify({ id: s.id, min_price_yen: Number(e.target.value) }) });
+                    }} /></label>
+                    <label>kg単価（Web見積・税別）<input type="number" className="border p-1 w-full" defaultValue={Number(s.pricePerKgYen ?? 0)} onBlur={async (e) => {
+                      await api('/api/admin/services.php', { method: 'PATCH', headers: { 'X-CSRF-Token': csrf }, body: JSON.stringify({ id: s.id, price_per_kg_yen: Number(e.target.value) }) });
+                      await loadServices();
                     }} /></label>
                     <label className="flex items-center gap-2 mt-4">公開<input type="checkbox" defaultChecked={Boolean(s.isPublished)} onChange={async (e) => {
                       await api('/api/admin/services.php', { method: 'PATCH', headers: { 'X-CSRF-Token': csrf }, body: JSON.stringify({ id: s.id, is_published: e.target.checked }) });

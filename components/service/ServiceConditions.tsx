@@ -20,11 +20,21 @@ export const ServiceConditions: React.FC<Props> = ({ service, cutoffTime, shippi
     </p>
     <p>
       <span className="text-gray-500">料金：</span>
-      お見積り後に確定。最低料金 {service.minPriceYen.toLocaleString()} 円（税別）/ 1ロット・送料別
+      {service.pricePerKgYen > 0 ? (
+        <>
+          受付個数は1個から。部品重量×{service.pricePerKgYen.toLocaleString()} 円/kg（税別）で計算します。サイズによる料金の違いはありません。
+          最低料金 {service.minPriceYen.toLocaleString()} 円（税別）/ 1ロット・送料別（重量が軽い・個数が少ない場合は最低料金が適用されます）。
+          申込画面で重量と個数を入れると見積が表示されます。
+        </>
+      ) : (
+        <>
+          お見積り後に確定。最低料金 {service.minPriceYen.toLocaleString()} 円（税別）/ 1ロット・送料別
+        </>
+      )}
     </p>
     <p>
       <span className="text-gray-500">標準納期：</span>
-      部品到着後 {service.standardLeadBusinessDays} 営業日（特急は要相談）
+      部品到着後 {service.standardLeadBusinessDays} 営業日（持込・枠空き時は短納期可・割増）
     </p>
     <p>
       <span className="text-gray-500">希望納品日の目安：</span>
